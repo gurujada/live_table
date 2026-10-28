@@ -39,6 +39,25 @@ advisories (Decimal.round DoS; Postgrex.Notifications channel-name injection); u
 | Look | SutraUI tokens only, no fixed palette colours, no `style=` attributes |
 | Test | `LiveTable.Test`: read, sort, filter and act on a table in LiveView tests |
 
+## Live rows: how arrivals look
+
+With `live={{PubSub, topic}}` (ideas from Masu and the Notebook sample app):
+
+- **A new row that matches the person's filters** goes to its sorted place if that place is on
+  the page they see. Otherwise it is not inserted: a small "3 new · Show" pill appears at the
+  top of the table, and the page never jumps under the reader. With key-based paging, only
+  page 1 takes inserts.
+- **Arrival highlight:** the row (or card) gets a class such as `lt-row-arrived` for about 2 s:
+  a soft background fade from a token colour to none, made in CSS only (no `style=`, so it
+  works under `style-src 'self'`). The class is removed on the next patch or by the hook.
+- **A changed row** updates in place with the same short highlight; a removed row fades out
+  before it leaves.
+- **Reduced motion:** under `prefers-reduced-motion` there is no fade, only the highlight
+  colour for the same time.
+- **Screen readers:** one polite live region per table announces "1 new row" (or the app's
+  own words, e.g. "1 new doubt") instead of reading every row.
+- Card mode behaves the same.
+
 ## Exports: an API, not a job runner
 
 - `LiveTable.Export.render(table, params, format)` returns the file for CSV, XLSX or PDF.
