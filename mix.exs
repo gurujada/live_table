@@ -52,7 +52,8 @@ defmodule LiveTable.MixProject do
         "GitHub" => @source_url,
         "Docs" => "https://hexdocs.pm/live_table"
       },
-      files: ~w(lib cheatsheets .formatter.exs mix.exs README.md LICENSE CHANGELOG.md)
+      files:
+        ~w(lib cheatsheets .formatter.exs mix.exs README.md LICENSE CHANGELOG.md usage_rules.md SKILL.md docs/skill)
     ]
   end
 
