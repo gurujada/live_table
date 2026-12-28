@@ -454,6 +454,11 @@ defmodule LiveTable.TableConfigTest do
                :like_lower
     end
 
+    test "infinite scroll always streams" do
+      options = %{mode: :card, use_streams: false, pagination: %{mode: :infinite_scroll}}
+      assert TableConfig.get_table_options(options).use_streams
+    end
+
     test "defaults to :ilike when no search config present" do
       assert TableConfig.get_search_mode(%{}) == :ilike
     end

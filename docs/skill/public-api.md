@@ -40,9 +40,9 @@ Render with:
 />
 ```
 
-Add `actions={actions()}` when the LiveView defines row actions. Optional assigns: `id` (default `"live-table"`; all DOM ids derive from it), `nonce` (CSP nonce for the inline hook scripts) and `context` (a map passed to cards, actions and field components as `@context`, e.g. `%{current_user: @current_user}`).
+Add `actions={actions()}` when the LiveView defines row actions. Optional assigns: `id` (default `"live-table"`; other DOM ids derive from it, except row and filter ids), `nonce` (CSP nonce for the inline hook scripts) and `context` (a map passed to cards, actions and field components as `@context`, e.g. `%{current_user: @current_user}`).
 
-For live updates, call `LiveTable.subscribe(socket, MyApp.PubSub, topic)` in `mount/3` and `LiveTable.broadcast(MyApp.PubSub, topic, ids)` where rows change. Don't write a `handle_info/2` that re-fetches rows; the subscription does that.
+For live updates, call `LiveTable.subscribe(socket, MyApp.PubSub, topic)` in `mount/3` and `LiveTable.broadcast(MyApp.PubSub, topic, ids)` where rows change. Don't write a `handle_info/2` that re-fetches rows; the subscription does that. Call `subscribe/3` once per topic; a table can follow several.
 
 ## Provider Contract
 
@@ -100,7 +100,8 @@ If existing application code calls `stream_resources/3`, treat it as a legacy/ap
 
 - The LiveView uses `use LiveTable.LiveResource`.
 - It chooses either `schema:` or `:data_provider`, not both for a joined/custom query.
-- Provider functions return queries, not lists.
+- Provider functions return queries, not lists, and select the root schema's primary key.
+- Permissions are in the provider's arguments, not in filters or transformers.
 - Joined providers use named bindings when fields/filters reference joined tables.
 - `fields/0` keys match schema fields or selected map keys.
 - Filters use `Boolean.new/3`, `Range.new/3`, `Select.new/3`, or `Transformer.new/2`.

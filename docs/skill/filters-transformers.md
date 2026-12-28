@@ -109,7 +109,7 @@ def search_categories(text) do
 end
 ```
 
-For options that return a list value, put the primary key first:
+A value can also be a list. The first item is compared with the column; the second is shown as a description:
 
 ```elixir
 {label, [id, extra_info]}
@@ -157,6 +157,8 @@ Use transformers for:
 - custom sort modes
 - custom date ranges
 - replacing or extending `order_by`
+
+Transformer data comes from the URL. Don't use it for permissions; scope the data provider instead.
 
 ## Dynamic Sort Modes
 

@@ -9,9 +9,12 @@ defmodule LiveTable do
   ## Getting Started
 
   ```bash
-  # Add to mix.exs: {:live_table, "~> #{Mix.Project.config()[:version]}"}
+  # Add to mix.exs:
+  #   {:live_table, "~> #{Mix.Project.config()[:version]}"}
+  #   {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
   mix deps.get
   mix live_table.install
+  mix sutra_ui.install
   ```
 
   See the [Installation Guide](installation.html) and [Quick Start](quick-start.html).
@@ -20,11 +23,11 @@ defmodule LiveTable do
 
   - `use LiveTable.LiveResource` - Main entry point for creating tables
   - `LiveTable.Boolean`, `LiveTable.Range`, `LiveTable.Select` - Filter types
-  - `LiveTable.Transformer` - Advanced query transformations (most powerful feature)
+  - `LiveTable.Transformer` - Filters that change the whole query
 
   ## Documentation
 
-  - [Overview](overview.html) - Architecture and concepts
+  - [Overview](overview.html) - What it does and how it works
   - [Fields API](fields.html) - Field configuration options
   - [Filters API](filters.html) - Filter types and usage
   - [Transformers](transformers.html) - Advanced query control
@@ -42,12 +45,15 @@ defmodule LiveTable do
       end
 
   On each `broadcast/3` to the topic, the table re-runs its current query. Other messages still
-  reach your `handle_info/2`.
+  reach your `handle_info/2`. To follow several topics, call it once for each.
   """
   def subscribe(socket, pubsub, topic) do
     if Phoenix.LiveView.connected?(socket), do: Phoenix.PubSub.subscribe(pubsub, topic)
 
-    Phoenix.LiveView.attach_hook(socket, :live_table, :handle_info, fn
+    socket
+    # One hook serves every topic.
+    |> Phoenix.LiveView.detach_hook(:live_table, :handle_info)
+    |> Phoenix.LiveView.attach_hook(:live_table, :handle_info, fn
       {LiveTable, :changed, ids}, socket ->
         {:halt, socket.view.__live_table_refresh__(socket, ids)}
 

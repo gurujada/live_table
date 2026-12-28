@@ -1,6 +1,6 @@
 # Configuration
 
-LiveTable provides flexible configuration options that can be set at three different levels, with each level taking precedence over the previous one.
+Options can be set at three levels. Each one overrides the one before.
 
 ## Configuration Hierarchy
 
@@ -55,13 +55,15 @@ Override settings for specific tables by implementing `table_options/0`:
 
 ```elixir
 defmodule YourAppWeb.ProductLive.Index do
-  use LiveTable.LiveResource, schema: Product
+  use YourAppWeb, :live_view
+  use LiveTable.LiveResource, schema: YourApp.Product
 
   def table_options do
     %{
       pagination: %{
         enabled: true,
-        sizes: [5, 15, 30]
+        sizes: [5, 15, 30],
+        default_size: 15
       },
       sorting: %{
         default_sort: [name: :asc]
@@ -84,6 +86,7 @@ Control how pagination behaves in your tables:
 ```elixir
 pagination: %{
   enabled: true,           # Enable/disable pagination
+  mode: :buttons,          # or :infinite_scroll (card mode only)
   sizes: [10, 25, 50],     # Available page size options
   default_size: 10,        # Default page size
   max_per_page: 50         # Maximum allowed records per page
@@ -92,8 +95,9 @@ pagination: %{
 
 **Options:**
 - `enabled` (boolean) - Enable or disable pagination entirely
+- `mode` (atom) - `:buttons`, or `:infinite_scroll` for cards. See [Infinite Scroll](api/table-options.md#infinite-scroll)
 - `sizes` (list) - Available page size options
-- `default_size` (integer) - Default number of records per page
+- `default_size` (integer) - Default number of records per page. Make it one of `sizes`
 - `max_per_page` (integer) - Maximum allowed records per page (caps user requests)
 
 **Examples:**
@@ -106,6 +110,7 @@ pagination: %{enabled: false}
 pagination: %{
   enabled: true,
   sizes: [5, 15, 30],
+  default_size: 15,
   max_per_page: 30
 }
 ```
@@ -123,7 +128,7 @@ sorting: %{
 
 **Options:**
 - `enabled` (boolean) - Enable or disable sorting
-- `default_sort` (keyword list) - Default sort columns and directions
+- `default_sort` (keyword list) - Default sort columns and directions. Only fields in `fields/0` with `sortable: true` count; others are ignored
 
 **Examples:**
 
@@ -200,7 +205,7 @@ max_filters: 3  # Show up to 3 filters directly, hide if more than 3 behind "Sho
 ```
 
 **Options:**
-- `max_filters` (integer) - Maximum number of filters to show directly before hiding behind a toggle button. Default is 3. Set to a high number (like 5) to show all filters always.
+- `max_filters` (integer) - Maximum number of filters to show directly before hiding behind a toggle button. Default is 3.
 
 **Examples:**
 
@@ -212,7 +217,7 @@ max_filters: 999
 max_filters: 0
 ```
 
-When a table has more filters than `max_filters`, the filters are hidden by default and users can click "Show Filters" to reveal them. This helps keep the UI clean when you have many filter options. The toggle shows how many filters are applied, so a filtered table says so even with its filters hidden. Search isn't counted, since its box is always visible, and neither is a filter that narrows nothing, such as a range at its default span.
+When a table has more filters than `max_filters`, the filters are hidden by default and users can click "Show Filters" to reveal them. The toggle shows how many filters are applied, so a filtered table says so even with its filters hidden. Search isn't counted, since its box is always visible, and neither is a filter that narrows nothing, such as a range at its default span.
 
 ### View Mode Options
 
@@ -255,7 +260,7 @@ use_streams: false
 **When `use_streams: false`:**
 - Uses traditional assigns for data
 - Pass `streams={@resources}` to the live_table component
-- Simpler for small datasets or when streams aren't needed
+- Infinite scroll always uses streams, whatever this says
 
 **Template usage:**
 
@@ -285,7 +290,7 @@ Row actions are configured as an optional component assign, not a field. Accepte
 - Keyword list of 1-arity function components: `[edit: &edit_action/1, delete: &delete_action/1]`.
 - Map with label and items: `%{label: "Actions", items: [edit: &edit_action/1, delete: &delete_action/1]}`.
 
-Each action must be a 1-arity function component that receives assigns with `:record` corresponding to the current row.
+Each action must be a 1-arity function component. It receives `@record`, `@context`, `@nonce` and `@table_id`.
 
 Example action components and usage:
 
@@ -301,8 +306,6 @@ def actions do
     ]
   }
 end
-
-# 1-arity function components receive assigns with :record
 
 defp edit_action(assigns) do
   ~H"""
@@ -342,7 +345,7 @@ Notes:
 To change individual controls or filter widgets (search, page size, export menu, empty state, Boolean, Range, Select),
 configure a components module. See [Custom Components](custom-components.md).
 
-To replace whole sections, LiveTable allows complete UI customization through custom section components. You can replace any section of the table interface with your own implementation while still benefiting from LiveTable's data handling, filtering, and state management.
+To replace whole sections, point `table_options/0` at your own components. They receive the table's assigns.
 
 ```elixir
 # Override entire sections
@@ -364,194 +367,97 @@ end
 
 Note: When `custom_header` is provided, it replaces the full header. In that case `custom_controls` is ignored.
 
-### Real-World Example: College Counselling Interface
+### Example: a custom header
 
-This example shows a sophisticated custom header that integrates transformers with a beautiful UI:
+The header sends its inputs to LiveTable with `phx-change="sort"`. Their names decide what they set:
+
+| Input name | Sets |
+|---|---|
+| `search` | the text search |
+| `per_page` | the page size |
+| `filters[name]`, `"true"` or `"false"` | a Boolean filter |
+| `filters[name][min]` and `filters[name][max]` | a Range filter |
+| `filters[name][id][]` | a Select filter |
+| `filters[name][field]` | a Transformer's data |
+
+`name` is the filter's name in `filters/0`.
 
 ```elixir
-# table_options with custom header
 def table_options do
-  %{
-    mode: :card,
-    card_component: &CounsellingWeb.CollegeComponent.college_component/1,
-    custom_header: {CounsellingWeb.CollegeLive.CustomHeader, :custom_header}
-  }
+  %{custom_header: {YourAppWeb.CollegeLive.Header, :header}}
 end
 
-# Custom header component
-defmodule CounsellingWeb.CollegeLive.CustomHeader do
+def filters do
+  [
+    public: Boolean.new(:public, "public", %{
+      label: "Public",
+      condition: dynamic([c], c.public == true)
+    }),
+    rank: Transformer.new("rank", %{query_transformer: &rank_filter/2}),
+    sort_mode: Transformer.new("sort_mode", %{query_transformer: &sort_query/2})
+  ]
+end
+```
+
+```elixir
+defmodule YourAppWeb.CollegeLive.Header do
   use Phoenix.Component
 
-  def custom_header(assigns) do
+  def header(assigns) do
     ~H"""
-    <section class="relative mb-6 -mt-4 sm:mb-8 sm:-mt-8 lg:mb-12 lg:-mt-12">
-      <div class="bg-white dark:bg-gray-800 shadow-2xl border border-gray-100 dark:border-gray-700 rounded-xl sm:rounded-2xl">
-        <div class="p-4 sm:p-6 lg:p-8">
-          <!-- Hero section with transformer input -->
-          <div class="mb-6 p-4 bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-900/20 dark:to-purple-900/20 border border-violet-200 dark:border-violet-800 rounded-xl sm:p-6">
-            <div class="flex items-center mb-3 sm:mb-4">
-              <div class="w-1 h-6 mr-3 bg-gradient-to-b from-violet-500 to-purple-600 rounded-full sm:h-8 sm:mr-4"></div>
-              <h3 class="text-lg font-bold text-violet-900 dark:text-violet-100 sm:text-xl">
-                Find Colleges for Your Rank
-              </h3>
-            </div>
+    <.form for={%{}} id="college-controls" phx-change="sort">
+      <input
+        type="text"
+        name="search"
+        value={@options["filters"]["search"]}
+        placeholder="Search by name"
+        phx-debounce={@table_options.search.debounce}
+      />
 
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
-              <!-- Transformer input for rank filtering -->
-              <div>
-                <.form
-                  for={%{}}
-                  id="rank-filter-form"
-                  phx-debounce={get_in(@table_options, [:search, :debounce])}
-                  phx-change="sort"
-                >
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Your JEE Rank <span class="text-xs text-gray-500">(Saved automatically)</span>
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="e.g., 15000"
-                    name="filters[rank][value]"
-                    value={
-                      Map.get(@options["filters"], :rank) &&
-                        Map.get(@options["filters"], :rank).options.applied_data["value"]
-                    }
-                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500"
-                  />
-                </.form>
-              </div>
+      <input
+        type="number"
+        name="filters[rank][value]"
+        value={applied(@options, :rank, "value")}
+        placeholder="Your rank"
+        phx-debounce={@table_options.search.debounce}
+      />
 
-              <!-- Category selector -->
-              <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Category
-                </label>
-                <select class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500">
-                  <option>General</option>
-                  <option>OBC-NCL</option>
-                  <option>SC</option>
-                  <option>ST</option>
-                  <option>EWS</option>
-                </select>
-              </div>
-            </div>
-          </div>
+      <select name="filters[sort_mode][by]">
+        {Phoenix.HTML.Form.options_for_select(
+          [{"Default order", ""}, {"Name", "name"}, {"Ranking", "ranking"}],
+          applied(@options, :sort_mode, "by")
+        )}
+      </select>
 
-          <!-- Advanced filters with transformers -->
-          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-            <!-- Search -->
-            <div>
-              <.form for={%{}} id="college-search-form" phx-change="sort">
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Search Colleges
-                </label>
-                <div class="relative">
-                  <input
-                    type="text"
-                    name="search"
-                    value={@options["filters"]["search"]}
-                    placeholder="Search by name or location..."
-                    class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500"
-                  />
-                  <svg class="absolute left-3 top-2.5 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                  </svg>
-                </div>
-              </.form>
-            </div>
+      <label :for={{name, %LiveTable.Boolean{options: options}} <- @filters}>
+        <input type="hidden" name={"filters[#{name}]"} value="false" />
+        <input
+          type="checkbox"
+          name={"filters[#{name}]"}
+          value="true"
+          checked={Map.has_key?(@options["filters"], name)}
+        />
+        {options.label}
+      </label>
 
-            <!-- NIRF Ranking transformer -->
-            <div>
-              <.form for={%{}} id="nirf-ranking-form" phx-change="sort">
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  NIRF Ranking
-                </label>
-                <select name="filters[limit_results][nirf]" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
-                  <option selected={
-                    Map.get(@options["filters"], :limit_results) &&
-                      Map.get(@options["filters"], :limit_results).options.applied_data["nirf"] == "All Rankings"
-                  }>All Rankings</option>
-                  <option selected={
-                    Map.get(@options["filters"], :limit_results) &&
-                      Map.get(@options["filters"], :limit_results).options.applied_data["nirf"] == "Top 10"
-                  }>Top 10</option>
-                  <option selected={
-                    Map.get(@options["filters"], :limit_results) &&
-                      Map.get(@options["filters"], :limit_results).options.applied_data["nirf"] == "Top 25"
-                  }>Top 25</option>
-                </select>
-              </.form>
-            </div>
-
-            <!-- Sort transformer -->
-            <div>
-              <.form for={%{}} id="sort-mode-form" phx-change="sort">
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Sort By
-                </label>
-                <select name="filters[sort_mode][sort_by]" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
-                  <option>NIRF Ranking</option>
-                  <option>Name (A-Z)</option>
-                  <option>Name (Z-A)</option>
-                </select>
-              </.form>
-            </div>
-          </div>
-
-          <!-- Boolean filters for institution types -->
-          <div class="mb-4">
-            <.form for={%{}} id="institution-type-form" phx-change="sort">
-              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-                Institution Type
-              </span>
-              <div class="flex flex-wrap gap-x-6">
-                <.input
-                  :for={{id, %Boolean{field: :class, options: %{label: label}}} <- @filters}
-                  type="checkbox"
-                  name={"filters[#{id}]"}
-                  label={label}
-                  checked={Map.has_key?(@options["filters"], id)}
-                />
-              </div>
-            </.form>
-          </div>
-
-          <!-- Clear filters -->
-          <div class="flex items-center justify-end pt-4 border-t border-gray-200">
-            <.link
-              :if={@options["filters"] != %{"search" => ""}}
-              phx-click="sort"
-              phx-value-clear_filters="true"
-              class="text-sm text-gray-500 hover:text-gray-700 transition-colors"
-            >
-              Clear All Filters
-            </.link>
-          </div>
-        </div>
-      </div>
-    </section>
+      <button :if={@active_filters > 0} type="button" phx-click="sort" phx-value-clear_filters="true">
+        Clear {@active_filters} filters
+      </button>
+    </.form>
     """
+  end
+
+  # What is applied now, so the inputs show it after a reload
+  defp applied(options, name, field) do
+    case options["filters"][name] do
+      nil -> nil
+      transformer -> transformer.options.applied_data[field]
+    end
   end
 end
 ```
 
-### Complete UI Control
-
-With custom components, you have complete control over:
-
-- **Layout and styling** - Use any CSS framework or design system
-- **User interactions** - Implement custom form controls and behaviors
-- **Data presentation** - Create sophisticated filtering interfaces
-- **Integration** - Combine LiveTable data with your own UI components
-- **Responsive design** - Build mobile-optimized interfaces
-
-**Key Benefits:**
-- Keep LiveTable's powerful data handling and state management
-- Replace only the UI parts you want to customize
-- Maintain URL persistence and real-time updates
-- Integrate seamlessly with your existing design system
-
-The college counselling example shows how you can create a completely custom interface that still benefits from LiveTable's transformer system, URL persistence, and efficient data handling.
+`phx-debounce` works on inputs, not on the form.
 
 ## Lifecycle Hooks
 
@@ -560,14 +466,12 @@ LiveTable owns the `handle_params/3` callback. If you need to run custom logic o
 ```elixir
 defmodule YourAppWeb.ProductLive.Index do
   use YourAppWeb, :live_view
-  use LiveTable.LiveResource, schema: Product
+  use LiveTable.LiveResource, schema: YourApp.Product
 
   def mount(_params, _session, socket) do
     socket =
-      socket
-      |> assign(:data_provider, {Products, :list_products, []})
-      |> attach_hook(:my_params, :handle_params, fn params, _url, socket ->
-        # Runs BEFORE LiveTable's handle_params
+      attach_hook(socket, :my_params, :handle_params, fn params, _url, socket ->
+        # Runs before LiveTable's handle_params
         {:cont, assign(socket, :tab, params["tab"] || "all")}
       end)
 
@@ -582,20 +486,21 @@ LiveTable does **not** define `mount/3` — that callback is fully yours.
 
 ## Environment-specific Configuration
 
-Configure different settings per environment:
+`defaults` in `dev.exs` or `prod.exs` replaces the whole map from `config.exs`. The two are not merged,
+so repeat what you want to keep.
 
 ```elixir
 # config/dev.exs
 config :live_table,
   defaults: %{
-    pagination: %{sizes: [5, 10]},  # Smaller pages in development
+    pagination: %{sizes: [5, 10], default_size: 5},  # Smaller pages in development
     exports: %{enabled: false}       # Disable exports in dev
   }
 
 # config/prod.exs
 config :live_table,
   defaults: %{
-    pagination: %{sizes: [25, 50, 100], max_per_page: 100},
+    pagination: %{sizes: [25, 50, 100], default_size: 25, max_per_page: 100},
     exports: %{enabled: true}
   }
 ```
@@ -605,56 +510,11 @@ config :live_table,
 Exports are served by `LiveTable.ExportPlug`, which your router forwards to. There is no job
 queue to configure. See [Exports](api/exports.md).
 
-## Complete Example
-
-Here's a comprehensive configuration example:
-
-```elixir
-# config/config.exs
-config :live_table,
-  repo: YourApp.Repo,
-  defaults: %{
-    pagination: %{
-      enabled: true,
-      sizes: [10, 25, 50]
-    },
-    sorting: %{
-      enabled: true,
-      default_sort: [id: :asc]
-    },
-    exports: %{
-      enabled: true,
-      formats: [:csv, :pdf]
-    },
-    search: %{
-      enabled: true,
-      debounce: 300,
-      placeholder: "Search..."
-    },
-    mode: :table,
-    use_streams: true
-  }
-
-# Per-table override
-defmodule YourAppWeb.ProductLive.Index do
-  def table_options do
-    %{
-      pagination: %{sizes: [5, 15, 30]},
-      sorting: %{default_sort: [name: :asc]},
-      exports: %{formats: [:csv]},
-      mode: :card,
-      card_component: &product_card/1
-    }
-  end
-end
-```
-
 ## Complete Configuration Reference
 
-Based on the actual table configuration, here are all available options:
+Every option with its built-in value:
 
 ```elixir
-# All available configuration options
 config :live_table,
   defaults: %{
     pagination: %{

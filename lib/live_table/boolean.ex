@@ -15,6 +15,7 @@ defmodule LiveTable.Boolean do
   The boolean filter accepts the following arguments in the options map:
   - `:label` - The text label displayed next to the checkbox
   - `:condition` - The Ecto query condition to be applied when the checkbox is checked (a dynamic query)
+  - `:default` - `true` applies the filter when the page opens without filters (default: `false`)
   - `:class` - Optional CSS classes for the checkbox
 
   ## Examples
@@ -37,35 +38,20 @@ defmodule LiveTable.Boolean do
     condition: dynamic([p], p.price > 50)
   })
   ```
-  Since the condition is a dynamic query, a condition using joined fields can be given.
-  ```elixir
-  Boolean.new(
-    :supplier_email,
-    "supplier",
-    %{
-      label: "Email",
-      condition: dynamic([p, s], s.contact_info == "procurement@autopartsdirect.com")
-    }
-  )
-  ```
-  > **Note**: Remember to use aliases in the same order in which they were defined in `fields()`.
-
-
-  If an associated field is not defined in the `fields()` function, and a boolean filter needs to be applied,
-  a tuple containing `{:table_name, field}` can be passed as the field and can be
-  aliased using the `table_name` in `dynamic`
+  For a condition on a joined table, pass `{binding, field}` as the field and use the binding's name
+  in the condition. If the query has no binding of that name, LiveTable left-joins the association
+  of that name.
 
   ```elixir
   Boolean.new(
-    {:suppliers, :email},
+    {:suppliers, :contact_info},
     "supplier",
     %{
       label: "Email",
-      condition: dynamic([p, s], s.contact_info == "procurement@autopartsdirect.com")
+      condition: dynamic([suppliers: s], s.contact_info == "procurement@autopartsdirect.com")
     }
   )
   ```
-
   """
 
   import Ecto.Query

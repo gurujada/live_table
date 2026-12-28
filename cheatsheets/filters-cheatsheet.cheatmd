@@ -35,7 +35,7 @@ end
 |--------|------|-------------|
 | `label` | string | Display label |
 | `condition` | dynamic | Ecto dynamic condition |
-| `default` | boolean | Default state |
+| `default` | boolean | `true` applies it when the page opens without filters |
 
 ### Examples
 {: .col-2}
@@ -88,6 +88,8 @@ end
 | `min` | number | Minimum value |
 | `max` | number | Maximum value |
 | `step` | number | Increment step |
+| `unit` | string | Shown after the label |
+| `pips` | boolean | Scale markers |
 
 ### Examples
 {: .col-2}
@@ -138,7 +140,7 @@ end
 | `options` | list | Available choices |
 | `options_source` | tuple | `{Module, :function, args}` for dynamic choices |
 | `option_template` | function/1 | Custom option renderer |
-| `mode` | atom | `:single`, `:tags`, or `:quick_tags` |
+| `mode` | atom | `:tags` (default), `:quick_tags` or `:single` |
 | `placeholder` | string | Input placeholder |
 
 ### Examples
@@ -148,6 +150,7 @@ end
 # Single select
 category: Select.new(:category_id, "category", %{
   label: "Category",
+  mode: :single,
   options: [
     %{label: "Electronics", value: [1]},
     %{label: "Clothing", value: [2]},
@@ -254,9 +257,9 @@ end
 
 | Option | Type | Description |
 |--------|------|-------------|
-| `query_transformer` | function/2 | Transform function |
-
-Alternative: `{Module, :function}` tuple
+| `query_transformer` | function/2 or `{Module, :function}` | Changes the query |
+| `render` | function/1 | Its inputs in the filter bar. Gets `@key`, `@label`, `@value` |
+| `label` | string | Passed to `render` |
 
 ### Examples
 {: .col-2}
@@ -292,6 +295,7 @@ defp maybe_filter_start(q, ""), do: q
 defp maybe_filter_start(q, date) do
   from r in q, where: r.date >= ^date
 end
+# maybe_filter_end/2 is the same with <=
 ```
 
 ## Filter Patterns
@@ -320,7 +324,7 @@ def filters do
     }),
     
     # Custom transformer
-    search: Transformer.new("advanced", %{
+    advanced: Transformer.new("advanced", %{
       query_transformer: &advanced_search/2
     })
   ]
@@ -332,7 +336,7 @@ end
 
 ```elixir
 # In template, check applied filters
-@options["filters"]["status"]
+@options["filters"][:status]
 
 # In transformer, access all filter data
 defp my_transformer(query, filter_data) do
@@ -362,6 +366,8 @@ end
 {: .col-2}
 
 - Boolean `condition` must be an Ecto `dynamic`
-- Select `value` must be a list: `["value"]` not `"value"`
+- Select `value` is `"value"`, or `["value", "description"]`
+- Don't name a filter `search`: the search box uses that name
+- Filter data comes from the URL: never use it for permissions
 - Transformer must always return a query
 - For joins, use `{:alias, :field}` tuple

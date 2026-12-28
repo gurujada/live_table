@@ -10,10 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The package includes `SKILL.md` with `docs/skill`, and `usage_rules.md`, so a coding agent finds them in `deps/live_table`.
-- `:sutra_ui` is now truly optional. LiveTable renders its controls and filters through a components module (`LiveTable.Components`). With Sutra UI installed it uses `LiveTable.Components.Sutra` with no configuration; without it, set `config :live_table, components: MyAppWeb.TableComponents`. See the Custom Components guide. ([#34](https://github.com/gurujada/live_table/issues/34))
+- `:sutra_ui` is now truly optional. LiveTable renders its controls and filters through a components module (`LiveTable.Components`). With Sutra UI installed it uses `LiveTable.Components.Sutra`; without it, set `config :live_table, components: MyAppWeb.TableComponents`. See the Custom Components guide. ([#34](https://github.com/gurujada/live_table/issues/34))
 - `use LiveTable.Components.Sutra` to override individual components and keep Sutra UI for the rest.
 - `mix live_table.install` adds `:sutra_ui`. Run `mix sutra_ui.install` afterwards, or remove it to use your own components.
-- `<.live_table>` accepts a `nonce` assign (default `nil`). It is set on LiveTable's inline `.LiveTable` and `.SortableColumn` hook scripts and passed to the components module, so a nonce-based `script-src` Content-Security-Policy works without `'unsafe-inline'`.
+- `<.live_table>` accepts a `nonce` assign (default `nil`). It is set on LiveTable's inline hook scripts and passed to Sutra UI's controls, the filters and your components module, so a nonce-based `script-src` Content-Security-Policy works without `'unsafe-inline'`.
 - Bulk actions: define `bulk_actions/0` and pass `bulk_actions={bulk_actions()}` to select rows, or all rows matching the filters, and act on them. The selection lives in the browser; only the action sends the chosen ids to the server. In card mode, the card draws its own checkbox with `data-live-table-select` and `value={@row_id}`. Each handler gets an `Ecto.Query` for the chosen rows, ready for `Repo.update_all/3` or `Repo.delete_all/2`. See the Bulk Actions guide.
 - Live rows: `LiveTable.subscribe/3` in `mount` and `LiveTable.broadcast/3` where data changes keep open tables up to date. Each table re-runs its query, and only the rows that changed, arrived or left are sent to the browser. See the Live Rows guide.
 - `<.live_table>` accepts a `context` assign (default `%{}`). Card components, actions and field `component`s receive it as `@context`, along with `@nonce` and `@table_id`, so they can use page state such as the current user.
@@ -21,10 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `custom_header` and `custom_controls` components receive `@active_filters`, the same count, to show on their own filter buttons.
 - `custom_controls` components receive `@context`, as cards, actions and custom headers already do.
 - `table_options.exports.formats` lists only formats that work: PDF is left out when `:typst` isn't installed, so custom export buttons match the built-in menu.
-- `<.live_table>` accepts an `id` assign (default `"live-table"`), so several tables can share a page. Every DOM id the table renders derives from it; the default id keeps today's ids.
+- `<.live_table>` accepts an `id` assign (default `"live-table"`), so several tables can share a page. Its other DOM ids derive from it, except row and filter ids; the default id keeps today's ids.
 
 ### Changed
 
+- **Breaking:** LiveTable needs Sutra UI 0.5. Set `{:sutra_ui, "~> 0.5.0"}` and run `mix sutra_ui.install` again, which adds its JavaScript hooks. Without them the page size menu doesn't open.
 - **Breaking: rows are identified by their primary key.** Each row's DOM id is `resource-<primary key>` instead of a random id, so a single row can be updated or removed in place. Schema tables select the primary key automatically. A data provider's select must include the root schema's primary key (usually `id: p.id`), unique per row; LiveTable raises when a row lacks it.
 - **Breaking: exports no longer use Oban or `priv/static`.** The export button sends the browser a download link with the export's query encrypted in it, valid for 60 seconds, and `LiveTable.ExportPlug` streams the file back. Nothing is stored, so exports work on any node and in releases with a read-only `priv`. To upgrade:
   - Add `forward "/live_table/exports", LiveTable.ExportPlug` to your router, outside the `:browser` pipeline. `mix live_table.install` adds it.
@@ -53,7 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export files were publicly readable under a guessable name in `priv/static/exports`, and stayed there if the LiveView died before cleanup.
 - The `export` event is ignored when exports are disabled or the format isn't in the table's `formats`.
 - CSV text cells starting with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading `'`, so spreadsheet apps don't run them as formulas.
-- PDF cell values are passed to Typst as text. Before, a value could be read as Typst markup or code. Each PDF is built in its own temporary directory, which is removed afterwards.
+- PDF cell values are passed to Typst as text. Before, a value could be read as Typst markup or code. Typst can't read files from the server.
 - A failed PDF compile returns an error response and is logged, instead of crashing the export job.
 - Transformer data with `min`/`max` or `id` keys no longer crashes: URL filters are parsed by the filter's type, not by the value's shape.
 - A Transformer without a `render:` function renders nothing in the filter bar instead of crashing.
@@ -62,6 +63,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Filter keys in the URL or in events no longer create atoms. Keys that aren't in `filters/0`, and values whose shape doesn't match the filter type, are ignored instead of crashing the LiveView.
 - Unknown sort fields or directions in the URL are ignored instead of crashing the LiveView. A non-numeric `per_page` falls back to the default size instead of the maximum.
 - Restoring a `Select` filter from the URL and clearing filters now target the LiveSelect component by the filter's name, so they also work when the filter's key differs from its name.
+- Select options whose value is a list, such as `[id, description]`, filter by the first item again. Before, they crashed the LiveView or matched no rows.
+- The `nonce` reaches the export menu and the range and select filters.
+- The export menu works with the keyboard.
+- `search: %{mode: ...}` in the app's `defaults` is no longer ignored.
+- `LiveTable.subscribe/3` can be called for more than one topic.
+- LiveTable installs next to Igniter 0.8 and 0.9, and `typst` 0.5.
 
 ## [0.4.2] - 2026-07-07
 

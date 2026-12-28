@@ -2,36 +2,19 @@
 
 This guide covers common issues, error messages, and solutions when working with LiveTable.
 
-## Stream Container Errors
+## Controls Don't Respond
 
-**Error:** Browser console shows:
-```
-The stream container with id "" is missing the phx-update="stream" attribute
-```
+**Problem:** The page size menu doesn't open, or looks wrong.
 
-**Cause:** LiveTable uses Phoenix streams but the container element is missing required attributes.
+- Run `mix sutra_ui.install`. It adds Sutra UI's JavaScript hooks to `app.js` and its CSS to `app.css`.
+- Remove daisyUI, which a new Phoenix 1.8 app ships. See
+  [Sutra UI's installation guide](https://hexdocs.pm/sutra_ui/installation.html).
 
-**Solutions:**
+## A Row Has No Primary Key
 
-1. **Ensure you're using the latest LiveTable version**
+**Error:** `LiveTable identifies rows by their primary key, but a row has no :id`
 
-   This was fixed in recent versions. Update your dependency:
-   ```bash
-   mix deps.update live_table
-   ```
-
-2. **Check `use_streams` option**
-
-   If using streams, ensure table options are correct:
-   ```elixir
-   def table_options do
-     %{
-       use_streams: true  # Default is true
-     }
-   end
-   ```
-
----
+Add it to your data provider's `select`: `select: %{id: p.id, ...}`.
 
 ## Common Setup Issues
 
@@ -156,7 +139,8 @@ end
 # Ensure your query has the right alias
 def custom_query do
   from p in Product,
-    join: c in Category, on: p.category_id == c.id, as: :categories  # Must match assoc
+    join: c in Category, on: p.category_id == c.id, as: :categories,  # Must match assoc
+    select: %{id: p.id, category_name: c.name}
 end
 ```
 
@@ -277,9 +261,9 @@ download, not by memory. PDF exports stop at 10,000 rows; ask users to filter fi
 
 ## Runtime Errors
 
-### "Schema not found" Errors
+### Schema Not Found
 
-**Error:** `ArgumentError: schema YourApp.Product is not an Ecto schema`
+**Error:** `function YourApp.Product.__schema__/1 is undefined`
 
 **Solutions:**
 
@@ -324,47 +308,30 @@ defmodule YourApp.Products do
   def list_products do  # Make sure it's public
     # Your query here
   end
-  
-  # If it needs to accept parameters
-  def list_products(_params \\ []) do
-    # Your query here
-  end
 end
 ```
 
 2. **Check Function Arity**
 ```elixir
-# Data provider should match expected signature
-assign(socket, :data_provider, {YourApp.Products, :list_products, []})
+# The list holds the function's arguments, one each
+assign(socket, :data_provider, {YourApp.Products, :list_products, [user]})
 
-# Function should accept right number of arguments
-def list_products(params \\ []), do: query
+def list_products(user), do: query
 ```
 
 ### Dynamic Query Errors
 
-**Error:** `Ecto.Query.CompileError: unbound variable`
+**Error:** `Ecto.QueryError: unknown bind name :category`
 
-**Common Issues:**
+A named binding in a filter's `condition` must exist in the query:
 
-1. **Binding Mismatch**
 ```elixir
-# ❌ Incorrect binding
-condition: dynamic([product], product.active == true)  # Wrong variable name
+condition: dynamic([category: c], c.active == true)
 
-# ✅ Correct binding  
-condition: dynamic([p], p.active == true)  # Matches query binding
-```
-
-2. **Missing Join References**
-```elixir
-# ❌ Referencing non-existent join
-condition: dynamic([p, category: c], c.active == true)  # No category join
-
-# ✅ Ensure join exists in query
 def custom_query do
   from p in Product,
-    join: c in Category, on: p.category_id == c.id, as: :category
+    join: c in Category, on: p.category_id == c.id, as: :category,
+    select: %{id: p.id, name: p.name}
 end
 ```
 
@@ -378,7 +345,7 @@ end
 
 1. **Add the `typst` package.** The PDF option only appears when it is installed:
 ```elixir
-{:typst, "~> 0.4.4"}
+{:typst, "~> 0.5.0"}
 ```
 
 2. **Check the logs.** Failures are logged as `LiveTable PDF export failed: ...`, with Typst's
@@ -434,31 +401,10 @@ end
 live "/products", ProductLive.Index, :index
 ```
 
-### Event Handling Conflicts
+### Event Names
 
-**Problem:** Custom LiveView events conflict with LiveTable.
-
-**Solutions:**
-
-1. **Use Unique Event Names**
-```elixir
-# ❌ Generic event names that might conflict
-def handle_event("update", params, socket)
-
-# ✅ Specific event names
-def handle_event("update_product", params, socket)
-def handle_event("toggle_featured", params, socket)
-```
-
-2. **Check Event Propagation**
-```elixir
-# Use phx-click-away or stop propagation if needed
-~H"""
-<button phx-click="custom_action" phx-value-id={@record.id}>
-  Action
-</button>
-"""
-```
+LiveTable handles these events: `sort`, `range_change`, `live_select_change`, `load_more`, `bulk_action`
+and `export`. Give yours other names; a clause for one of these is never reached.
 
 ## Debugging Techniques
 
@@ -497,6 +443,7 @@ end
 
 ```elixir
 # Test your queries directly
+iex> import Ecto.Query
 iex> alias YourApp.{Repo, Product}
 iex> query = from p in Product, where: p.active == true
 iex> Repo.all(query) |> length()
@@ -505,59 +452,3 @@ iex> Repo.all(query) |> length()
 iex> YourApp.Products.list_products() |> Repo.all()
 ```
 
-### Check Component State
-
-```elixir
-# Add temporary debug output to templates
-~H"""
-<div style="display: none;">
-  Debug: <%= inspect(@streams) %>
-</div>
-<.live_table ... />
-"""
-```
-
-## Getting Help
-
-### Check Documentation
-- Review API documentation for specific modules
-- Look at example implementations
-- Check configuration options
-
-### Common Debug Commands
-
-```bash
-# Check LiveTable version
-mix deps | grep live_table
-
-# Recompile everything
-mix deps.clean live_table
-mix deps.get
-mix compile
-
-# Check for compilation errors
-mix compile --warnings-as-errors
-
-# Run tests to verify setup
-mix test
-```
-
-### Community Resources
-
-- Check GitHub issues for similar problems
-- Look at LiveTable examples in the repository
-- Search for error messages in issue tracker
-
-### Performance Profiling
-
-```elixir
-# Profile memory usage
-:observer.start()
-
-# Profile specific operations
-:fprof.apply(YourApp.Products, :list_products, [])
-:fprof.profile()
-:fprof.analyse()
-```
-
-Remember: Most LiveTable issues stem from incorrect configuration, missing dependencies, or query problems. Always verify your basic setup before investigating complex issues.

@@ -8,7 +8,10 @@ Assign a provider tuple in `mount/3`:
 
 ```elixir
 def mount(%{"program_id" => id}, _session, socket) do
-  {:ok, assign(socket, :data_provider, {MyApp.Programs, :list_colleges, [id, :open]})}
+  {:ok,
+   socket
+   |> assign(:program_id, id)
+   |> assign(:data_provider, {MyApp.Programs, :list_colleges, [id, :open]})}
 end
 ```
 
@@ -16,9 +19,8 @@ The provider owns the base query:
 
 ```elixir
 def list_colleges(program_id, seat_type \\ :open) do
-  from p in Program,
-    join: cp in CollegeProgram,
-    on: cp.program_id == p.id,
+  from cp in CollegeProgram,
+    join: p in assoc(cp, :program),
     join: c in College,
     as: :college,
     on: c.id == cp.college_id,
@@ -37,9 +39,9 @@ def list_colleges(program_id, seat_type \\ :open) do
 end
 ```
 
-Every row needs a unique `id`. LiveTable identifies rows by the primary key of the query's root
-schema (`:id` here) and raises when a row lacks it. Pick the id of what a row represents: here each
-row is a college program, so `id: cp.id`, not `p.id`, which every row shares.
+Start the query from what a row represents (here a college program) and select its primary key.
+LiveTable identifies rows by the root schema's primary key, raises when a row lacks it, and runs
+bulk actions on it.
 
 ## Prefer Stable Provider State
 
@@ -59,6 +61,17 @@ Use transformers for query variants:
 - custom sort mode
 - date-window filtering
 - domain-specific query branch
+
+## Scoping To The Current User
+
+Filters and transformers read the URL, so anyone can change them. Permissions belong in the provider:
+
+```elixir
+def mount(_params, _session, socket) do
+  user = socket.assigns.current_scope.user
+  {:ok, assign(socket, :data_provider, {MyApp.Billing, :list_invoice_rows, [user]})}
+end
+```
 
 ## Changing Provider Arguments
 

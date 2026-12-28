@@ -96,21 +96,24 @@ defmodule LiveTable.TableComponentTest do
       refute html =~ ~s(id="live-table")
     end
 
-    # Sutra UI 0.4's own hook scripts don't take a nonce, so only LiveTable's are checked.
-    test "nonce is set on LiveTable's inline hook scripts" do
-      html =
-        render_component(
-          &TestTableComponent.live_table/1,
-          Map.put(base_assigns(), :nonce, "abc123")
-        )
+    test "every inline hook script gets the nonce, those of the controls and filters too" do
+      assigns =
+        Map.merge(base_assigns(), %{
+          nonce: "abc123",
+          filters: [
+            price: LiveTable.Range.new(:price, "price", %{}),
+            city: LiveTable.Select.new(:city, "city", %{label: "City", options: []})
+          ]
+        })
 
-      scripts =
-        Regex.scan(~r/<script[^>]*>/, html)
-        |> List.flatten()
-        |> Enum.filter(&(&1 =~ "LiveTable."))
+      html = render_component(&TestTableComponent.live_table/1, assigns)
+      scripts = ~r/<script[^>]*>/ |> Regex.scan(html) |> List.flatten()
 
-      assert Enum.any?(scripts, &(&1 =~ ~s(TestTableComponent.LiveTable")))
-      assert Enum.any?(scripts, &(&1 =~ "SortableColumn"))
+      for hook <-
+            ~w(TestTableComponent.LiveTable SortableColumn RangeSlider DropdownMenu LiveSelect) do
+        assert Enum.any?(scripts, &(&1 =~ hook)), "no script for #{hook}"
+      end
+
       assert Enum.all?(scripts, &(&1 =~ ~s(nonce="abc123")))
     end
   end

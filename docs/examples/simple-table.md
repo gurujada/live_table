@@ -51,8 +51,9 @@ defmodule YourAppWeb.ProductLive.Index do
 end
 ```
 
-```elixir
-# lib/your_app_web/live/product_live/index.html.heex
+`lib/your_app_web/live/product_live/index.html.heex`:
+
+```heex
 <div class="p-6">
   <h1 class="text-2xl font-bold mb-6">Products</h1>
 
@@ -157,6 +158,10 @@ defmodule YourAppWeb.OrderLive.Index do
   use YourAppWeb, :live_view
   use LiveTable.LiveResource, schema: YourApp.Order
 
+  def mount(_params, _session, socket) do
+    {:ok, LiveTable.subscribe(socket, YourApp.PubSub, "orders")}
+  end
+
   def fields do
     [
       id: %{label: "Order #", sortable: true},
@@ -214,7 +219,7 @@ defmodule YourAppWeb.OrderLive.Index do
     assigns = %{amount: amount}
     ~H"""
     <span class="font-mono text-green-600">
-      $<%= :erlang.float_to_binary(@amount, decimals: 2) %>
+      $<%= Decimal.round(@amount, 2) %>
     </span>
     """
   end
@@ -285,7 +290,9 @@ defmodule YourAppWeb.OrderLive.Index do
   def handle_event("cancel_order", %{"id" => id}, socket) do
     order = YourApp.Orders.get_order!(id)
     case YourApp.Orders.cancel_order(order) do
-      {:ok, _order} ->
+      {:ok, order} ->
+        # Updates the row on screen, here and in other open tables
+        LiveTable.broadcast(YourApp.PubSub, "orders", [order.id])
         {:noreply, put_flash(socket, :info, "Order cancelled successfully")}
       {:error, _changeset} ->
         {:noreply, put_flash(socket, :error, "Unable to cancel order")}
@@ -294,8 +301,9 @@ defmodule YourAppWeb.OrderLive.Index do
 end
 ```
 
-```elixir
-# lib/your_app_web/live/order_live/index.html.heex
+`lib/your_app_web/live/order_live/index.html.heex`:
+
+```heex
 <div class="p-6">
   <h1 class="text-2xl font-bold mb-6">Orders</h1>
   <.live_table
@@ -320,14 +328,13 @@ defmodule YourAppWeb.InventoryLive.Index do
 
   def fields do
     [
-      # Only fields listed here are selected, so the actions need `id` (hidden from the table)
-      id: %{label: "ID", hidden: true},
+      # Only these fields and the primary key are selected. A renderer or action that needs
+      # another column needs it here, with hidden: true.
       sku: %{label: "SKU", sortable: true, searchable: true},
       name: %{label: "Product", sortable: true, searchable: true},
       stock_quantity: %{label: "Current Stock", sortable: true, renderer: &render_stock/2},
       reorder_point: %{label: "Reorder Point", sortable: true},
       last_restocked: %{label: "Last Restocked", sortable: true, renderer: &render_date/1},
-      supplier_name: %{label: "Supplier", sortable: true, searchable: true},
     ]
   end
 
@@ -486,8 +493,9 @@ defmodule YourAppWeb.InventoryLive.Index do
 end
 ```
 
-```elixir
-# lib/your_app_web/live/inventory_live/index.html.heex
+`lib/your_app_web/live/inventory_live/index.html.heex`:
+
+```heex
 <div class="p-6">
   <h1 class="text-2xl font-bold mb-6">Inventory</h1>
   <.live_table
@@ -515,7 +523,6 @@ defmodule YourAppWeb.CategoryLive.Index do
       id: %{label: "ID", sortable: true},
       name: %{label: "Category Name", sortable: true, searchable: true},
       description: %{label: "Description", searchable: true},
-      product_count: %{label: "Products", sortable: true, renderer: &render_count/1},
       active: %{label: "Status", sortable: true, renderer: &render_active_status/1}
     ]
   end
@@ -539,15 +546,6 @@ defmodule YourAppWeb.CategoryLive.Index do
         placeholder: "Search categories..."
       }
     }
-  end
-
-  defp render_count(count) do
-    assigns = %{count: count}
-    ~H"""
-    <span class="bg-gray-100 text-gray-700 px-2 py-1 rounded text-sm">
-      <%= @count %>
-    </span>
-    """
   end
 
   defp render_active_status(active) do
@@ -587,8 +585,7 @@ end
 ### 5. Row Actions
 - Provide row actions via the component assign, not as a field.
 - Accept either a list of `{key, component}` tuples or a map `%{label: binary, items: list}`.
-- Each action component is a 1-arity function and receives assigns with `:record`.
+- Each action component is a 1-arity function and receives `@record`, `@context`, `@nonce` and `@table_id`.
 - In your HEEx template, pass the actions assign: `<.live_table fields={fields()} filters={filters()} actions={actions()} options={@options} streams={@streams} />`.
 - If you need interactive UI inside a data cell, use a field renderer or component for that cell — actions are specifically for the dedicated actions column.
 
-These examples demonstrate how LiveTable handles common table requirements with minimal code while providing a clear pattern for row-level actions.

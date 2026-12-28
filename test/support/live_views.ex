@@ -7,7 +7,10 @@ defmodule LiveTable.TestProductLive do
   alias LiveTable.{Boolean, Range, Select, Transformer}
 
   def mount(_params, _session, socket) do
-    {:ok, LiveTable.subscribe(socket, LiveTable.TestPubSub, "products")}
+    {:ok,
+     socket
+     |> LiveTable.subscribe(LiveTable.TestPubSub, "products")
+     |> LiveTable.subscribe(LiveTable.TestPubSub, "categories")}
   end
 
   def handle_info(:ping, socket), do: {:noreply, assign(socket, :pinged, true)}
@@ -56,7 +59,7 @@ defmodule LiveTable.TestProductLive do
       category:
         Select.new({:category, :id}, "category", %{
           label: "Category",
-          options: []
+          options: [{"Empty", [0, "Holds nothing"]}]
         }),
       min_stock:
         Transformer.new("min_stock", %{

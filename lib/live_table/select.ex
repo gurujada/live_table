@@ -62,7 +62,7 @@ defmodule LiveTable.Select do
 
     ```elixir
       # Point to your custom function
-      Select.new({:suppliers, :name}, "supplier_name", %{
+      Select.new({:suppliers, :id}, "supplier_name", %{
         label: "Supplier",
         options_source: {Demo.Catalog, :search_suppliers, []} # Same as you'd use for `apply/3`
       })
@@ -77,7 +77,7 @@ defmodule LiveTable.Select do
     ```
 
     > **Note:** The `ilike` function is PostgreSQL-specific. For SQLite or other databases,
-    > use `like` with `lower()` instead: `where([c], like(lower(c.name), ^"%\#{String.downcase(text)}%"))`.
+    > use `like` with `lower()` instead: `where([c], like(fragment("lower(?)", c.name), ^"%\#{String.downcase(text)}%"))`.
 
     You could write your function to have other args passed to it as well. Just make sure the first arg is the text.
 
@@ -94,7 +94,7 @@ defmodule LiveTable.Select do
     ```
 
   The **first element** of the value (or the value itself if not a list) is used as the primary key
-  for filtering. This value is used in the `WHERE id IN (...)` query clause.
+  for filtering: `WHERE field IN (...)`, with the filter's own field. The second is shown as a description.
 
   ### Correct Examples
 
@@ -159,10 +159,10 @@ defmodule LiveTable.Select do
     end
 
     # in your filter definition
-    Select.new({:suppliers, :name}, "supplier_name", %{
+    Select.new({:suppliers, :id}, "supplier_name", %{
       label: "Supplier",
       placeholder: "Search for suppliers...",
-      options_source: {Demo.Catalog, :search_suppliers, []}
+      options_source: {Demo.Catalog, :search_suppliers, []},
       option_template: &custom_template/1
     })
     ```
@@ -188,7 +188,7 @@ defmodule LiveTable.Select do
     If its part of a joined schema, you can pass it as a tuple, with the table name(aliased in the query) and field name as shown-
     ```elixir
     # Creating a select filter with options loaded from database
-    Select.new({:suppliers, :name}, "supplier_name", %{
+    Select.new({:suppliers, :id}, "supplier_name", %{
         label: "Supplier",
         options_source: {Demo.Catalog, :search_suppliers, []}
       })

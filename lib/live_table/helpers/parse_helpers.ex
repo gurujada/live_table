@@ -1,4 +1,6 @@
 defmodule LiveTable.ParseHelpers do
+  @moduledoc false
+
   def parse_sort_params(params, default_sort, fields) do
     case Map.get(params, "sort_params", default_sort) do
       sort_params when is_map(sort_params) or is_list(sort_params) ->
@@ -103,6 +105,15 @@ defmodule LiveTable.ParseHelpers do
 
     filter = %{filter | options: Map.update!(filter.options, :selected, &(&1 ++ id))}
     Map.put(acc, String.to_existing_atom(key), filter)
+  end
+
+  # An option's value may be a list, `[id, description]`. LiveSelect posts it as JSON, and the id
+  # is what the column is compared with.
+  def coerce_select_value("[" <> _ = json) do
+    case JSON.decode(json) do
+      {:ok, [id | _]} -> coerce_select_value(id)
+      _ -> json
+    end
   end
 
   def coerce_select_value(val) when is_binary(val) do

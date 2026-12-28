@@ -1,5 +1,23 @@
 defmodule LiveTable.LiveResource do
-  @moduledoc false
+  @moduledoc """
+  Makes a LiveView a table.
+
+      use LiveTable.LiveResource, schema: MyApp.Product
+
+  With `:schema`, the table lists that schema. Without it, assign a query in `mount/3`:
+  `assign(socket, :data_provider, {MyApp.Orders, :list_orders, []})`.
+
+  Define these in the LiveView; each has an empty default:
+
+  - `fields/0` - the columns. See [Fields](fields.html)
+  - `filters/0` - see [Filters](filters.html)
+  - `table_options/0` - see [Table Options](table-options.html)
+  - `actions/0` - buttons for each row
+  - `bulk_actions/0` - see [Bulk Actions](bulk-actions.html)
+
+  It defines `<.live_table>`, `handle_params/3` and the table's events, and imports `Ecto.Query`.
+  To run code when the URL changes, attach a hook: see [Configuration](configuration.html#lifecycle-hooks).
+  """
   alias LiveTable.{
     Filter,
     Join,
@@ -74,7 +92,7 @@ defmodule LiveTable.LiveResource do
       end
 
       defp get_search_mode do
-        TableConfig.get_search_mode(table_options(), @repo)
+        TableConfig.get_search_mode(TableConfig.get_table_options(table_options()), @repo)
       end
 
       # Returns the page's rows, whether another page follows, and the rows' primary key.

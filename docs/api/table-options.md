@@ -45,10 +45,8 @@ config :live_table,
     pagination: %{
       enabled: true,
       sizes: [20, 50, 100],
+      default_size: 20,
       max_per_page: 100
-    },
-    sorting: %{
-      default_sort: [inserted_at: :desc]
     },
     exports: %{
       enabled: true,
@@ -77,7 +75,7 @@ pagination: %{
 - `enabled` (boolean) - Enable or disable pagination entirely
 - `mode` (atom) - `:buttons` for traditional pagination, `:infinite_scroll` for infinite scroll (card mode only)
 - `sizes` (list) - Available page size options (recommended max: 50)
-- `default_size` (integer) - Default number of records per page
+- `default_size` (integer) - Default number of records per page. Make it one of `sizes`
 - `max_per_page` (integer) - Maximum allowed records per page. If a user requests more than this (e.g., via URL manipulation), the value is capped to this limit. Defaults to 50
 
 **Examples:**
@@ -145,7 +143,7 @@ end
 - Displays loading indicator while fetching
 
 **Notes:**
-- Infinite scroll requires `mode: :card` with a `card_component`
+- Infinite scroll requires `mode: :card` with a `card_component`, and always uses streams
 - Traditional pagination (`:buttons`) is better for table mode
 - The `loading_component` receives an empty assigns map
 
@@ -162,7 +160,7 @@ sorting: %{
 
 **Options:**
 - `enabled` (boolean) - Enable or disable column sorting
-- `default_sort` (keyword list) - Default sort columns and directions
+- `default_sort` (keyword list) - Default sort columns and directions. Only fields in `fields/0` with `sortable: true` count; others are ignored
 
 **Examples:**
 
@@ -311,7 +309,7 @@ card_component: &product_card/1
 
 The card component gets `@record`, plus `@context`, `@nonce` and `@table_id` (see
 [CSP nonce, id and context](#csp-nonce-id-and-context)). With
-[bulk actions](bulk-actions.md), it also gets `@row_id`.
+[bulk actions](bulk-actions.md), it also gets `@row_id`, for its checkbox.
 
 ### Streams Configuration
 
@@ -410,138 +408,31 @@ end
 ```
 
 **Notes:**
-- Receives the full assigns map (access to `@fields`, `@filters`, `@options`, etc.)
+- Receives only `@table_options`
 - Default empty state shows a generic "No data" message
 - Use to provide context-specific guidance or actions
 
-### Custom Components
-
-### E-commerce Product Table
+### Filter Display
 
 ```elixir
-def table_options do
-  %{
-    pagination: %{
-      enabled: true,
-      sizes: [12, 24, 48],
-      default_size: 24
-    },
-    sorting: %{
-      enabled: true,
-      default_sort: [featured: :desc, name: :asc]
-    },
-    exports: %{
-      enabled: true,
-      formats: [:csv]
-    },
-    search: %{
-      enabled: true,
-      debounce: 300,
-      placeholder: "Search products..."
-    },
-    mode: :card,
-    card_component: &product_card/1
-  }
-end
-
-defp product_card(assigns) do
-  ~H"""
-  <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow">
-    <img src={@record.image_url} alt={@record.name} class="w-full h-48 object-cover rounded mb-4" />
-    <h3 class="font-semibold text-lg mb-2"><%= @record.name %></h3>
-    <p class="text-gray-600 text-sm mb-4"><%= @record.description %></p>
-    <div class="flex justify-between items-center">
-      <span class="text-xl font-bold text-green-600">$<%= @record.price %></span>
-      <span class="text-sm text-gray-500"><%= @record.stock_quantity %> in stock</span>
-    </div>
-  </div>
-  """
-end
+max_filters: 3
 ```
 
-### Admin User Management Table
+With more filters than this, they start hidden behind a "Show Filters" button. The button shows how
+many are applied.
 
-```elixir
-def table_options do
-  %{
-    pagination: %{
-      enabled: true,
-      sizes: [10, 25, 50, 100],
-      default_size: 25,
-      max_per_page: 100
-    },
-    sorting: %{
-      enabled: true,
-      default_sort: [last_sign_in_at: :desc]
-    },
-    exports: %{
-      enabled: true,
-      formats: [:csv, :pdf]
-    },
-    search: %{
-      enabled: true,
-      debounce: 300,
-      placeholder: "Search by name or email..."
-    },
-    mode: :table
-  }
-end
-```
+### Custom Sections
 
-### Analytics Dashboard Table
+Each takes a `{Module, :function}` and receives the table's assigns.
 
-```elixir
-def table_options do
-  %{
-    pagination: %{
-      enabled: true,
-      sizes: [50, 100, 200],
-      default_size: 100,
-      max_per_page: 200
-    },
-    sorting: %{
-      enabled: true,
-      default_sort: [date: :desc, revenue: :desc]
-    },
-    exports: %{
-      enabled: true,
-      formats: [:csv, :pdf]
-    },
-    search: %{
-      enabled: false  # Disable search for analytics data
-    },
-    mode: :table
-  }
-end
-```
-
-### Development and Debugging Configuration
-
-```elixir
-def table_options do
-  %{
-    pagination: %{
-      enabled: true,
-      sizes: [5, 10, 15],     # Smaller pages for easier debugging
-      default_size: 5
-    },
-    sorting: %{
-      enabled: true,
-      default_sort: [id: :asc]
-    },
-    exports: %{enabled: false}, # Disable exports during development
-    search: %{
-      enabled: true,
-      debounce: 100           # Faster response for development
-    },
-    debug: :query             # Show final queries in terminal
-  }
-end
-```
+- `custom_header` replaces everything above the rows. See the [example](../configuration.md#example-a-custom-header).
+- `custom_controls` replaces the search, page size, filter and export controls. See [Custom Controls](#custom-controls).
+- `custom_content` replaces the table or the cards, and the bulk action bar.
+- `custom_footer` replaces the page buttons.
 
 ## Environment-Specific Configuration
 
-Configure different settings per environment:
+`defaults` in `dev.exs` or `prod.exs` replaces the whole map from `config.exs`. The two are not merged.
 
 ```elixir
 # config/dev.exs
@@ -603,17 +494,6 @@ defp simple_card(assigns) do
 end
 ```
 
-### Responsive Card Grid
-
-```elixir
-def table_options do
-  %{
-    mode: :card,
-    card_component: &responsive_card/1
-  }
-end
-```
-
 ### Advanced Card with Actions
 
 ```elixir
@@ -663,36 +543,6 @@ defp product_card(assigns) do
 end
 ```
 
-## Custom Header Components
-
-Override the default table header:
-
-```elixir
-def table_options do
-  %{
-    custom_header: {__MODULE__, :custom_header}
-  }
-end
-
-def custom_header(assigns) do
-  ~H"""
-  <div class="mb-4 border-b pb-4">
-    <h2 class="text-xl font-semibold">Product Inventory</h2>
-
-    <.form for={%{}} id="product-header-controls" phx-change="sort" class="mt-3">
-      <input
-        type="text"
-        name="search"
-        value={@options["filters"]["search"]}
-        placeholder={@table_options.search.placeholder}
-        phx-debounce={@table_options.search.debounce}
-      />
-    </.form>
-  </div>
-  """
-end
-```
-
 ## Custom Controls
 
 Render your own header controls without replacing the entire header.
@@ -707,11 +557,11 @@ def table_options do
   }
 end
 
-# A 1-arity function component that receives assigns
+# A public 1-arity function component that receives assigns
 # with :fields, :filters, :options, :table_options, :active_filters and :context
 # Wire search, per-page, and filters to LiveTable using phx-change="sort".
 # Use Phoenix.LiveView.JS for client-side toggles.
-defp my_controls(assigns) do
+def my_controls(assigns) do
   ~H"""
   <.form for={%{}} id="my-live-table-controls" phx-change="sort">
     <div class="space-y-4">
@@ -763,8 +613,13 @@ defp my_controls(assigns) do
         </button>
       </div>
 
-      <div id="my-filter-controls" class="hidden">
-        <.filters filters={@filters} applied_filters={@options["filters"]} />
+      <div id="my-filter-controls" class={length(@filters) > 3 && "hidden"}>
+        <.filters
+          filters={@filters}
+          applied_filters={@options["filters"]}
+          active_filters={@active_filters}
+          nonce={@nonce}
+        />
       </div>
     </div>
   </.form>
@@ -782,40 +637,6 @@ Notes:
   - `:id` and `:nonce`, the table's id and CSP nonce.
 - Exports: `@table_options.exports.formats` lists only the formats that work, so PDF is missing when the `:typst` package isn't installed. Build export buttons from it.
 - Built-in pieces such as `<.filters>` are functions LiveTable adds to your LiveView, so they work when your controls are defined in the LiveView itself, as above, but not from another module. From another module, write your own inputs inside a `phx-change="sort"` form, named as LiveTable expects: `search`, `per_page`, `filters[key]` (`"true"`/`"false"`) for a boolean, `filters[key][id][]` for a select, `filters[key][min]` and `filters[key][max]` for a range, and `filters[key][field]` for a transformer.
-
-## Performance Considerations
-
-### Large Datasets
-
-```elixir
-def table_options do
-  %{
-    pagination: %{
-      enabled: true,
-      sizes: [25, 50]        # Smaller page sizes
-    },
-    search: %{
-      debounce: 500          # Longer debounce
-    }
-  }
-end
-```
-
-### Real-time Updates
-
-```elixir
-def table_options do
-  %{
-    pagination: %{
-      enabled: true,
-      sizes: [10, 20]        # Smaller pages for faster updates
-    },
-    search: %{
-      debounce: 200          # Quicker search response
-    }
-  }
-end
-```
 
 ## Troubleshooting
 
@@ -838,8 +659,8 @@ end
 
 **Exports not available:**
 - Check `exports.enabled` is `true`
-- Verify the router forwards `/live_table/exports` to `LiveTable.ExportPlug`
-- Ensure export formats are properly specified
+- Check that `:typst` is installed, for PDF
+- If the menu is there but the download fails, see [Exports](exports.md#troubleshooting)
 
 **Debug not showing output:**
 - Ensure you're running in `:dev` environment
@@ -883,8 +704,8 @@ end
 />
 ```
 
-- `nonce` is set on LiveTable's inline hook scripts (`.LiveTable`, `.SortableColumn`) and passed to your components module. Default `nil` renders no nonce attribute. Sutra UI 0.4's components render their own inline scripts without a nonce, so a strict nonce-based `script-src` also needs a Sutra UI release that supports it, or your own components.
+- `nonce` is set on LiveTable's inline hook scripts (`.LiveTable`, `.SortableColumn`) and passed to your components module. Sutra UI's controls and the filters use it for their hook scripts too, so the table works under a nonce-based `script-src`. Default `nil` renders no nonce attribute.
 - `context` is a map passed to card components, actions and field `component`s as `@context`
   (default `%{}`), for page state they need, such as the current user. They also get `@nonce` and
   `@table_id`. See [Action Component Assigns](fields.md#action-component-assigns).
-- `id` is the table root id (default `"live-table"`). Every other id the table renders is prefixed with it (`orders-table-search`, `orders-table-export-dropdown`, ...), so give each table on a page its own id. With the default id, ids are unchanged. Filter field ids (derived from filter keys) and stream row ids are not prefixed.
+- `id` is the table root id (default `"live-table"`). Other ids are prefixed with it (`orders-table-table-search`, `orders-table-export-dropdown`, ...), except with the default id. Row ids and filter ids are not prefixed.

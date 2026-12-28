@@ -16,7 +16,7 @@ This generator wraps `mix phx.gen.live` and enhances the generated index LiveVie
 This task requires the optional `:igniter` dependency in your app:
 
 ```elixir
-{:igniter, "~> 0.7", only: :dev, runtime: false}
+{:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 ```
 
 ```bash
@@ -282,16 +282,6 @@ def table_options do
   }
 end
 ```
-
-## Testing
-
-The generator is fully tested with comprehensive test coverage:
-
-- Field generation for all types
-- Filter generation for boolean and numeric types
-- Template replacement
-- Error handling
-- File preservation
 
 ## Limitations
 

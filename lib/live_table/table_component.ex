@@ -277,6 +277,7 @@ defmodule LiveTable.TableComponent do
                 filters={@filters}
                 applied_filters={@options["filters"]}
                 active_filters={@active_filters}
+                nonce={@nonce}
               />
             </div>
           </div>
@@ -605,7 +606,8 @@ defmodule LiveTable.TableComponent do
               {filter.__struct__.render(%{
                 key: key,
                 filter: filter,
-                applied_filters: @applied_filters
+                applied_filters: @applied_filters,
+                nonce: @nonce
               })}
             </div>
           </div>

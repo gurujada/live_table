@@ -1,4 +1,5 @@
 defmodule LiveTable.LiveSelectHelpers do
+  @moduledoc false
   import Phoenix.LiveView
 
   def prepare_live_select_updates(params, socket, filters) do

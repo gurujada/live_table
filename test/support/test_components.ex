@@ -98,14 +98,18 @@ defmodule LiveTable.TestComponents do
         value={option_id(option)}
         selected={option_id(option) in selected_ids(@applied_filters, @key)}
       >
-        {option.label}
+        {option_label(option)}
       </option>
     </select>
     """
   end
 
+  defp option_id({_label, value}), do: option_id(%{value: value})
   defp option_id(%{value: [id | _]}), do: id
   defp option_id(%{value: id}), do: id
+
+  defp option_label({label, _value}), do: label
+  defp option_label(%{label: label}), do: label
 
   defp selected_ids(applied_filters, key) do
     case Map.get(applied_filters, key) do

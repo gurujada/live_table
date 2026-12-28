@@ -199,7 +199,8 @@ defmodule LiveTable.RangeTest do
 
       assert html =~ "Range"
       assert html =~ ~s(id="range_filter[price_range]")
-      assert html =~ ~s(name="price_range")
+      assert html =~ ~s(name="price_range_min")
+      assert html =~ ~s(name="price_range_max")
     end
 
     test "renders range slider with unit" do

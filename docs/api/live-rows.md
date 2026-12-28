@@ -41,7 +41,7 @@ With infinite scroll, every page loaded so far is refreshed.
 Only what changed is sent to the browser: the rows whose ids you broadcast, a new row at its
 position, and the removal of a row that left. So a new row at the top of a feed costs one row,
 however far the user has scrolled. Only when rows swap places, say after an edit to the sorted
-column, is the whole page sent again. There is nothing to configure.
+column, is the whole page sent again.
 
 Only ids are broadcast. Each table reads the rows through its own query, so a viewer never
 receives a row their filters or scoping exclude.
@@ -53,6 +53,8 @@ Use the narrowest topic that covers the data, so only tables showing it refresh:
 ```elixir
 LiveTable.subscribe(socket, MyApp.PubSub, "org:#{org.id}:products")
 ```
+
+A table can follow several topics: call `subscribe/3` once for each.
 
 ## Many rows at once
 

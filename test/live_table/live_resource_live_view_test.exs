@@ -203,6 +203,18 @@ defmodule LiveTable.LiveResourceLiveViewTest do
     end
   end
 
+  test "a select filter takes an option whose value is a list", %{conn: conn} do
+    product_fixture(%{name: "Alpha"})
+    {:ok, view, _html} = live(conn, "/products")
+
+    render_change(view, "sort", %{
+      "filters" => %{"category" => %{"id" => [~s([0,"Holds nothing"])]}}
+    })
+
+    refute render(view) =~ "Alpha"
+    assert has_element?(view, "#category", "Empty")
+  end
+
   describe "live rows" do
     setup do
       alpha = product_fixture(%{name: "Alpha", price: Decimal.new("100.00")})
@@ -224,6 +236,15 @@ defmodule LiveTable.LiveResourceLiveViewTest do
       assert html =~ "Aardvark"
       assert html =~ "Alpha"
       refute html =~ "Beta"
+    end
+
+    test "a second topic reaches the same table", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/products")
+
+      new = product_fixture(%{name: "Aardvark"})
+      LiveTable.broadcast(LiveTable.TestPubSub, "categories", [new.id])
+
+      assert render(view) =~ "Aardvark"
     end
 
     test "a row that now sorts onto another page leaves this one", %{conn: conn, alpha: alpha} do

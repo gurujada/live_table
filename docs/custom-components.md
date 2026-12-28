@@ -5,7 +5,8 @@ controls the user sees (search, page size, export menu, empty state and the
 filter widgets) come from a **components module**.
 
 - **With [Sutra UI](https://github.com/gurujada/sutra_ui)** (recommended), LiveTable
-  uses `LiveTable.Components.Sutra`. There is nothing to configure.
+  uses `LiveTable.Components.Sutra`. Run `mix sutra_ui.install`: it sets up its CSS and JavaScript
+  hooks. LiveTable needs no setting.
 - **Without Sutra UI**, write a module that implements `LiveTable.Components` and
   configure it. LiveTable compiles and runs without `:sutra_ui`.
 
@@ -54,12 +55,13 @@ field names below. LiveTable reads them, updates the URL and runs the query.
 | `per_page/1` | `id`, `nonce`, `value` (string), `sizes` | `per_page` |
 | `exports/1` | `id`, `nonce`, `formats` (e.g. `[:csv, :pdf]`) | a `phx-click="export"` button per format, with `phx-value-format` |
 | `empty_state/1` | `table_options` | nothing |
-| `boolean_filter/1` | `key`, `filter`, `applied_filters` | `filters[key]` as `"true"`, plus a hidden `"false"` |
-| `range_filter/1` | `key`, `filter`, `applied_filters`, `current_min`, `current_max`, `pips_config` | `filters[key][min]` and `filters[key][max]` |
-| `select_filter/1` | `key`, `filter`, `applied_filters` | `filters[key][id][]`, one value per selected id |
+| `boolean_filter/1` | `key`, `filter`, `applied_filters`, `nonce` | `filters[key]` as `"true"`, plus a hidden `"false"` |
+| `range_filter/1` | `key`, `filter`, `applied_filters`, `current_min`, `current_max`, `pips_config`, `nonce` | `filters[key][min]` and `filters[key][max]` |
+| `select_filter/1` | `key`, `filter`, `applied_filters`, `nonce` | `filters[key][id][]`, one value per selected id, plus a hidden blank one |
 
 `id` is derived from the table's `id` assign, so several tables can share a page.
-`nonce` is the table's CSP nonce (or `nil`); set it on any inline `<script>` you render.
+`nonce` is the table's CSP nonce (or `nil`); set it on any inline `<script>` you render, and pass it to
+components that take one.
 
 `boolean_filter/1`, `range_filter/1` and `select_filter/1` are optional. Implement
 the ones for the filter types you use. If a table uses a filter type your module
@@ -76,7 +78,7 @@ Blank or non-numeric range bounds fall back to `default_min` and `default_max`.
 Search-as-you-type for `Select` (`options_source`) is driven by Sutra UI's
 LiveSelect. Without Sutra UI, a select component works with static `options:`.
 For search-as-you-type, build it into your own component, or use a
-[Transformer](transformers.md) with a custom `render`.
+[Transformer](api/transformers.md) with a custom `render`.
 
 ## A complete module without Sutra UI
 
@@ -149,6 +151,8 @@ defmodule MyAppWeb.TableComponents do
   def select_filter(assigns) do
     ~H"""
     <label for={"filters-#{@key}"}>{@filter.options.label}</label>
+    <%!-- A multiple select with nothing chosen posts nothing; the blank value clears the filter --%>
+    <input type="hidden" name={"filters[#{@key}][id][]"} value="" />
     <select id={"filters-#{@key}"} name={"filters[#{@key}][id][]"} multiple>
       <option :for={option <- @filter.options.options} value={option_id(option)}
         selected={option_id(option) in selected_ids(@applied_filters, @key)}>
@@ -158,6 +162,7 @@ defmodule MyAppWeb.TableComponents do
     """
   end
 
+  # Your filters may also write options as {label, value}; then match those here too.
   defp option_id(%{value: [id | _]}), do: id
   defp option_id(%{value: id}), do: id
 

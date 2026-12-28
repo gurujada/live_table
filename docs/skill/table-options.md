@@ -17,6 +17,8 @@ config :live_table,
   }
 ```
 
+`defaults` in `dev.exs` or `prod.exs` replaces this whole map; it is not merged.
+
 Per-table overrides live in `table_options/0`:
 
 ```elixir
@@ -100,7 +102,7 @@ use_streams: true
 ```
 
 - `true` uses Phoenix streams and the template should pass `streams={@streams}`.
-- `false` uses regular assigns and the template should pass `streams={@resources}`.
+- `false` uses regular assigns and the template should pass `streams={@resources}`. Infinite scroll always uses streams.
 
 ## Filters Display
 
@@ -116,7 +118,7 @@ If the number of filters is greater than `max_filters`, the filter area starts h
 empty_state: &empty_state/1
 ```
 
-The callback receives assigns and should render presentational HEEx. Do not query from the empty state component.
+The callback receives `@table_options` and should render presentational HEEx. Do not query from the empty state component.
 
 ## Debug
 
@@ -138,6 +140,6 @@ Debug output prints to the server console, and only in the `:dev` environment; d
 exports: %{enabled: true, formats: [:csv, :pdf]}
 ```
 
-CSV/PDF exports need `forward "/live_table/exports", LiveTable.ExportPlug` in the router, outside the `:browser` pipeline, and the optional `{:typst, "~> 0.4.4"}` dependency for PDF (without it the PDF option is hidden). The export button sends the browser a 60-second link with the query encrypted in it; the plug streams the file back.
+CSV/PDF exports need `forward "/live_table/exports", LiveTable.ExportPlug` in the router, outside the `:browser` pipeline, and the optional `{:typst, "~> 0.5.0"}` dependency for PDF (without it the PDF option is hidden). The export button sends the browser a 60-second link with the query encrypted in it; the plug streams the file back.
 
 Exports are enabled with both formats by default; set `exports: %{enabled: false}` to hide the menu. `formats` must be atoms from `:csv`/`:pdf`; anything else raises at render. The `"export"` event is ignored when exports are disabled or the format is not in `formats`. PDF exports are refused (flash error) above 10,000 rows.

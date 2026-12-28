@@ -4,7 +4,7 @@ defmodule LiveTable.Components do
 
   LiveTable owns the query, URL state, sorting and exports. A components module
   owns how the controls look. With `:sutra_ui` installed, LiveTable uses
-  `LiveTable.Components.Sutra` and nothing needs configuring.
+  `LiveTable.Components.Sutra`. Run `mix sutra_ui.install` for its CSS and JavaScript hooks.
 
   To use your own UI, implement this behaviour and configure it in `config/config.exs`:
 
@@ -14,6 +14,7 @@ defmodule LiveTable.Components do
 
       defmodule MyAppWeb.TableComponents do
         use LiveTable.Components.Sutra
+        use Phoenix.Component
 
         def per_page(assigns), do: ~H"..."
       end
@@ -58,7 +59,7 @@ defmodule LiveTable.Components do
     raise ArgumentError, """
     LiveTable needs :sutra_ui or a components module.
 
-    Add {:sutra_ui, "~> 0.4.0"} to your deps, or implement LiveTable.Components and configure it:
+    Add {:sutra_ui, "~> 0.5.0"} to your deps, or implement LiveTable.Components and configure it:
 
         config :live_table, components: MyAppWeb.TableComponents
 

@@ -2,7 +2,7 @@
 
 Note on styling: LiveTable renders its controls with [Sutra UI](https://github.com/gurujada/sutra_ui) by default. To use your own components, see [Custom Components](custom-components.md).
 
-Get up and running with LiveTable in 5 minutes! This guide assumes you've already completed the [installation](installation.md).
+This guide assumes you've completed the [installation](installation.md).
 
 ## What We'll Build
 
@@ -32,6 +32,27 @@ defmodule YourApp.Catalog.Product do
     timestamps()
   end
 end
+```
+
+And its table, with `mix ecto.gen.migration create_products`:
+
+```elixir
+def change do
+  create table(:products) do
+    add :name, :string
+    add :description, :string
+    add :price, :decimal
+    add :stock_quantity, :integer
+    add :active, :boolean, default: true
+    add :sku, :string
+
+    timestamps()
+  end
+end
+```
+
+```bash
+mix ecto.migrate
 ```
 
 ## Step 2: Create a Simple LiveView
@@ -130,10 +151,9 @@ end
 
 ## Step 3: Create the Template
 
-Create the template file:
+`lib/your_app_web/live/product_live/index.html.heex`:
 
-```elixir
-# lib/your_app_web/live/product_live/index.html.heex
+```heex
 <div class="px-4 py-6 sm:px-0">
   <div class="mb-6">
     <h1 class="text-2xl font-bold text-gray-900">Product Catalog</h1>
@@ -237,13 +257,9 @@ mix phx.server
 
 Navigate to `http://localhost:4000/products` and you should see:
 
-- ✅ **A fully functional data table** with your products
-- ✅ **Sortable columns** - click any column header to sort
-- ✅ **Multi-column sorting** - hold Shift and click multiple headers
-- ✅ **Search functionality** - type in the search box to filter products
-- ✅ **Advanced filters** - toggle active products, adjust price range
-- ✅ **Pagination** - if you have many products
-- ✅ **Export buttons** - download CSV or PDF reports
+- Your products, with sortable headers. Hold Shift and click to sort by several columns.
+- A search box, a page size picker and the filters
+- An Export menu for CSV and PDF
 
 ## Advanced Example: Custom Query with Joins
 
@@ -263,8 +279,9 @@ defmodule YourAppWeb.OrderReportLive.Index do
 
   def fields do
     [
-      # Keys without `assoc` are sorted on the base table (orders), so they match its columns
-      id: %{label: "Order #", sortable: true},
+      # The base table is order_items: each row is one item of an order.
+      # Keys that aren't its columns need `assoc` (to sort and search) or `computed` (to sort).
+      order_id: %{label: "Order #", sortable: true},
       # Reference the alias used in your custom query
       customer_email: %{
         label: "Customer",
@@ -272,14 +289,14 @@ defmodule YourAppWeb.OrderReportLive.Index do
         searchable: true,
         assoc: {:customers, :email}
       },
-      total_amount: %{label: "Total", sortable: true},
+      total_amount: %{label: "Total", sortable: true, assoc: {:orders, :total_amount}},
       product_name: %{
         label: "Product", 
         sortable: true, 
         searchable: true,
         assoc: {:products, :name}
       },
-      inserted_at: %{label: "Date", sortable: true}
+      ordered_at: %{label: "Date", sortable: true, assoc: {:orders, :inserted_at}}
     ]
   end
 
@@ -294,7 +311,7 @@ defmodule YourAppWeb.OrderReportLive.Index do
         ]
       }),
       
-      amount_range: Range.new(:total_amount, "amount_range", %{
+      amount_range: Range.new({:orders, :total_amount}, "amount_range", %{
         label: "Order Amount",
         min: 0,
         max: 5000
@@ -310,20 +327,20 @@ And the corresponding context function:
 # lib/your_app/orders.ex
 defmodule YourApp.Orders do
   import Ecto.Query
-  alias YourApp.Repo
 
   def list_with_products do
-    from o in YourApp.Order,
-      as: :orders,
+    from oi in YourApp.OrderItem,
+      join: o in YourApp.Order, on: oi.order_id == o.id, as: :orders,
       join: c in YourApp.Customer, on: o.customer_id == c.id, as: :customers,
-      join: oi in YourApp.OrderItem, on: oi.order_id == o.id, as: :order_items,
-      join: p in YourApp.Product, on: oi.product_id == p.id, as: :products,
+      join: p in YourApp.Catalog.Product, on: oi.product_id == p.id, as: :products,
       select: %{
-        id: o.id,
+        # The base table's primary key, unique per row. LiveTable raises without it.
+        id: oi.id,
+        order_id: oi.order_id,
         customer_email: c.email,
         total_amount: o.total_amount,
         product_name: p.name,  # This field key must match your fields definition
-        inserted_at: o.inserted_at
+        ordered_at: o.inserted_at
       }
   end
 end
@@ -331,14 +348,13 @@ end
 
 ## What's Next?
 
-Congratulations! You now have a fully functional LiveTable. Here are some next steps:
-
 ### Customize the Appearance
 ```elixir
 def table_options do
   %{
     pagination: %{
-      sizes: [5, 10, 25, 50]
+      sizes: [5, 10, 25, 50],
+      default_size: 25
     },
     sorting: %{
       default_sort: [name: :asc]  # The field must be in fields/0 with sortable: true
@@ -389,7 +405,7 @@ def actions do
 end
 
 # Each action is a 1-arity function component
-# It receives assigns with `:record`
+# It receives `@record`, `@context`, `@nonce` and `@table_id`
 
 defp edit_action(assigns) do
   ~H"""
@@ -418,7 +434,7 @@ end
 
 And in your template, pass the actions:
 
-```elixir
+```heex
 <.live_table
   fields={fields()}
   filters={filters()}
@@ -465,15 +481,14 @@ end
 **Filters not working?**
 - Verify filter field names match your schema
 - Check dynamic query syntax in filter conditions
-- Ensure Boolean/Range/Select are properly imported
 
 **Sorting not working on custom queries?**
 - Make sure field keys in `fields/0` match the select keys in your query
-- For joined fields, use `assoc: {:alias_name, :field}` where alias_name matches your query alias
+- Keys that aren't columns of the base table need `assoc: {:alias_name, :field}` or `computed:`
 
 **Styling looks wrong?**
 - Ensure your Tailwind CSS build is processing LiveTable's lib directory
-- With Sutra UI, make sure `mix sutra_ui.install` has set up its CSS
+- With Sutra UI, run `mix sutra_ui.install`: it sets up the CSS and the JavaScript hooks. If your app still has daisyUI, remove it: see [Sutra UI's guide](https://hexdocs.pm/sutra_ui/installation.html)
 - Without Sutra UI, see [Custom Components](custom-components.md#styling-the-rest-of-the-table)
 
 ## Learn More
@@ -481,4 +496,5 @@ end
 - [Field Configuration](api/fields.md) - Learn about all field options
 - [Filter Types](api/filters.md) - Explore Boolean, Range, and Select filters
 - [Table Configuration](api/table-options.md) - Customize table behavior
-- [Advanced Examples](examples/simple-table.md) - See more complex use cases
+- [Bulk Actions](api/bulk-actions.md) and [Live Rows](api/live-rows.md)
+- [Complex Queries](examples/complex-queries.md) - Joins and aggregates

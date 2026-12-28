@@ -4,7 +4,7 @@ Filters provide interactive filtering capabilities for your LiveTable. They allo
 
 ## Overview
 
-Filters are defined in the `filters/0` function as a keyword list where each key represents a filter and maps to a filter struct (Boolean, Range, or Select).
+Filters are defined in the `filters/0` function as a keyword list where each key represents a filter and maps to a filter struct.
 
 ```elixir
 def filters do
@@ -33,17 +33,18 @@ end
 
 ## Filter Types
 
-LiveTable supports three types of filters:
+LiveTable has four types of filters:
 
 - **Boolean** - Checkbox filters for true/false conditions
 - **Range** - Slider filters for numeric ranges
 - **Select** - Dropdown filters with static or dynamic options
+- **Transformer** - Filters that change the whole query. See [Transformers](transformers.md)
 
 ## Common Filter Patterns
 
 ### Filter Constructor Arguments
 
-All filters use the same constructor pattern:
+Boolean, Range and Select take the same arguments:
 
 ```elixir
 FilterType.new(field, key, options)
@@ -125,7 +126,7 @@ end
 Boolean.new(field, key, %{
   label: "Filter Label",           # Required: Display text
   condition: dynamic_expression,   # Required: Ecto dynamic query
-  default: false,                  # Optional: Default checked state
+  default: false,                  # Optional: true applies it when the page opens without filters
   class: "custom-css-class"        # Optional: CSS classes
 })
 ```
@@ -169,8 +170,8 @@ Range.new(field, key, %{
   min: 0,                          # Minimum value (default: 0)
   max: 100,                        # Maximum value (default: 100)
   step: 1,                         # Optional: Step increment (default: 1)
-  default_min: 0,                  # Optional: Default minimum (defaults to min)
-  default_max: 100,                # Optional: Default maximum (defaults to max)
+  default_min: 0,                  # Optional: Where the slider starts (defaults to min)
+  default_max: 100,                # Optional: Where the slider starts (defaults to max)
   unit: "$",                       # Optional: Unit display
   css_classes: "custom-wrapper",   # Optional: CSS classes
   label_classes: "custom-label",   # Optional: Label CSS classes
@@ -182,13 +183,13 @@ Range.new(field, key, %{
 })
 ```
 
+`default_min` and `default_max` only place the slider. Rows aren't filtered until someone moves it.
+
 ## Select Filters
 
 Select filters provide dropdown selection with static or dynamic options. The filter uses the `field` parameter to determine which database column to filter on, making it flexible enough to filter by ID, string values, or any other column type.
 
 ### Filtering by Non-ID Fields
-
-The Select filter now supports filtering by any database field, not just IDs. The `field` parameter directly determines which column is used in the WHERE clause.
 
 ```elixir
 def filters do
@@ -276,7 +277,8 @@ def filters do
 end
 ```
 
-The corresponding context functions must return tuples:
+The function gets the typed text as its first argument and returns `{label, value}` tuples. A value can be a
+list: its first item is compared with the column, and the second is shown as a description.
 
 ```elixir
 # lib/your_app/catalog.ex
@@ -363,9 +365,7 @@ def filters do
       unit: "$",
       min: 0,
       max: 2000,
-      step: 25,
-      default_min: 0,
-      default_max: 500
+      step: 25
     }),
     
     # Category dropdown with search
@@ -385,82 +385,6 @@ def filters do
     new_arrivals: Boolean.new(:inserted_at, "new_arrivals", %{
       label: "New Arrivals (Last 30 Days)",
       condition: dynamic([p], p.inserted_at >= ago(30, "day"))
-    })
-  ]
-end
-```
-
-### User Management Filters
-
-```elixir
-def filters do
-  [
-    # Active users
-    active_users: Boolean.new(:active, "active", %{
-      label: "Active Users Only",
-      condition: dynamic([u], u.active == true)
-    }),
-    
-    # Role selection
-    role: Select.new(:role, "role", %{
-      label: "User Role",
-      options: [
-        %{label: "Admin", value: ["admin"]},
-        %{label: "Manager", value: ["manager"]},
-        %{label: "User", value: ["user"]},
-        %{label: "Guest", value: ["guest"]}
-      ]
-    }),
-    
-    # Email verified toggle
-    verified: Boolean.new(:email_verified_at, "verified", %{
-      label: "Email Verified",
-      condition: dynamic([u], not is_nil(u.email_verified_at))
-    })
-  ]
-end
-```
-
-### Order Analytics Filters
-
-```elixir
-def filters do
-  [
-    # Order status
-    status: Select.new(:status, "status", %{
-      label: "Order Status",
-      options: [
-        %{label: "Pending", value: ["pending"]},
-        %{label: "Processing", value: ["processing"]},
-        %{label: "Shipped", value: ["shipped"]},
-        %{label: "Delivered", value: ["delivered"]},
-        %{label: "Cancelled", value: ["cancelled"]}
-      ]
-    }),
-    
-    # Order value range
-    order_total: Range.new(:total_amount, "total_range", %{
-      label: "Order Total",
-      unit: "$",
-      min: 0,
-      max: 10000,
-      step: 100
-    }),
-    
-    # High priority orders
-    priority_orders: Boolean.new(:priority, "priority", %{
-      label: "Priority Orders Only",
-      condition: dynamic([o], o.priority in ["high", "urgent"])
-    }),
-    
-    # Customer type (for custom queries with joins)
-    customer_type: Select.new({:customers, :type}, "customer_type", %{
-      label: "Customer Type",
-      options: [
-        %{label: "Individual", value: ["individual"]},
-        %{label: "Business", value: ["business"]},
-        %{label: "Enterprise", value: ["enterprise"]}
-      ]
     })
   ]
 end
@@ -523,7 +447,6 @@ CREATE INDEX idx_orders_inserted_at ON orders(inserted_at);
 ### Filter Not Appearing
 - Check that the filter is included in your `filters/0` function
 - Verify the filter syntax and required options
-- Ensure Boolean/Range/Select are properly imported
 
 ### Filter Not Working
 - For simple queries: ensure field exists in your schema
@@ -533,10 +456,9 @@ CREATE INDEX idx_orders_inserted_at ON orders(inserted_at);
 
 ### Options Not Loading (Select Filters)
 - Check that your context function is accessible
-- Verify the function returns `{label, [value1, value2]}` tuples
-- Ensure the module/function exists and is properly imported
+- Verify the function returns `{label, value}` or `{label, [value, description]}` tuples
 - Check for any errors in your context function
 
 ### URL Parameters Not Persisting
-- Verify each filter has a unique name in `filters/0`
+- Verify each filter has a unique name in `filters/0`, and none is named `search`
 - Ensure the LiveView uses the LiveResource macro and does not override LiveTable's generated `handle_params/3`

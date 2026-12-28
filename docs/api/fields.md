@@ -55,7 +55,10 @@ internal_score: %{label: "Score", hidden: true}
 Custom function component for formatting cell display. You can use either:
 
 - **`function/1`** - Receives only the cell value
-- **`function/2`** - Receives the cell value and the entire record
+- **`function/2`** - Receives the cell value and the record
+
+On schema tables the record has only the keys in `fields/0` and the primary key. Add any other column
+you read with `hidden: true`. The same goes for actions, cards and `component`s.
 
 ```elixir
 # Using function/1 - only gets the cell value
@@ -73,7 +76,7 @@ defp format_status(status) do
   """
 end
 
-# Using function/2 - gets cell value AND entire record
+# Using function/2 - gets the value and the record. is_urgent must be in fields/0 too
 priority: %{
   label: "Priority",
   renderer: &format_priority_with_context/2
@@ -146,9 +149,8 @@ discount: %{
 ```
 
 **Notes:**
-- Defaults to empty string if not specified
-- Useful for optional fields where `nil` is meaningful
-- Works with or without custom renderers
+- With `empty_text`, a `nil` value never reaches the renderer
+- Without it, the renderer or component gets `nil`; a plain cell stays empty
 
 #### `computed` (dynamic query)
 Define calculated fields using Ecto dynamic expressions.
@@ -217,15 +219,21 @@ defmodule YourAppWeb.OrderReportLive.Index do
 
   def fields do
     [
-      order_id: %{label: "Order #", sortable: true},
-      customer_email: %{label: "Customer", sortable: true, searchable: true},
-      total_amount: %{label: "Total", sortable: true},
-      # Reference the alias from your custom query
+      # A column of the base table (order_items)
+      quantity: %{label: "Quantity", sortable: true},
+      # Anything else needs `computed` to be sorted, or `assoc` to be sorted and searched
+      line_total: %{label: "Total", sortable: true, computed: dynamic([oi], oi.quantity * oi.unit_price)},
+      customer_email: %{
+        label: "Customer",
+        sortable: true,
+        searchable: true,
+        assoc: {:customers, :email}
+      },
       product_name: %{
         label: "Product", 
         sortable: true, 
         searchable: true,
-        assoc: {:order_items, :product_name}
+        assoc: {:products, :name}
       }
     ]
   end
@@ -236,16 +244,19 @@ The corresponding context function must use matching aliases:
 
 ```elixir
 defmodule YourApp.Orders do
+  import Ecto.Query
+  alias YourApp.{Customer, Order, OrderItem, Product}
+
   def list_with_details do
-    from o in Order,
-      join: c in Customer, on: o.customer_id == c.id,
-      join: oi in OrderItem, on: oi.order_id == o.id, as: :order_items,
-      join: p in Product, on: oi.product_id == p.id,
+    from oi in OrderItem,
+      join: o in Order, on: oi.order_id == o.id,
+      join: c in Customer, on: o.customer_id == c.id, as: :customers,
+      join: p in Product, on: oi.product_id == p.id, as: :products,
       select: %{
-        id: o.id,
-        order_id: o.id,
+        id: oi.id,              # the base table's primary key
+        quantity: oi.quantity,
+        line_total: oi.quantity * oi.unit_price,
         customer_email: c.email,
-        total_amount: o.total_amount,
         product_name: p.name  # Field key must match
       }
   end
@@ -303,7 +314,7 @@ def fields do
       sortable: true,
       renderer: &format_currency/1
     },
-    created_at: %{
+    inserted_at: %{
       label: "Created",
       sortable: true,
       renderer: &format_date/1
@@ -315,7 +326,7 @@ defp format_currency(amount) do
   assigns = %{amount: amount}
   ~H"""
   <span class="font-mono text-green-600">
-    $<%= :erlang.float_to_binary(@amount, decimals: 2) %>
+    $<%= Decimal.round(@amount, 2) %>
   </span>
   """
 end
@@ -323,7 +334,7 @@ end
 defp format_date(datetime) do
   assigns = %{datetime: datetime}
   ~H"""
-  <time datetime={DateTime.to_iso8601(@datetime)} class="text-sm text-gray-600">
+  <time datetime={NaiveDateTime.to_iso8601(@datetime)} class="text-sm text-gray-600">
     <%= Calendar.strftime(@datetime, "%b %d, %Y") %>
   </time>
   """
@@ -387,7 +398,8 @@ end
 ```elixir
 def fields do
   [
-    primary_action: %{
+    # On a schema table every key must be a schema field
+    id: %{
       label: "Action",
       renderer: &render_primary_action/2  # function/2 to access full record
     }
@@ -409,8 +421,8 @@ end
 
 Note: For row actions like edit/delete, use the component's `actions` assign instead of defining an `actions` field. Example:
 
-```elixir
-<.live_table ... actions={%{label: "Actions", items: [edit: &edit_action/1, delete: &delete_action/1]}} />
+```heex
+<.live_table ... actions={actions()} />
 ```
 
 ### Conditional Rendering with Context (function/2)
@@ -418,11 +430,13 @@ Note: For row actions like edit/delete, use the component's `actions` assign ins
 ```elixir
 def fields do
   [
-    stock_status: %{
+    stock_quantity: %{
       label: "Stock",
       sortable: true,
       renderer: &render_stock_with_alerts/2
-    }
+    },
+    # Read by the renderer
+    reorder_point: %{label: "Reorder point", hidden: true}
   ]
 end
 
@@ -447,142 +461,7 @@ defp render_stock_with_alerts(stock_quantity, record) do
         Reorder needed
       </span>
     <% end %>
-    
-    <%= if @record.category == "perishable" && @stock > 0 do %>
-      <span class="text-blue-600 text-xs">
-        Expires: <%= @record.expiry_date %>
-      </span>
-    <% end %>
   </div>
-  """
-end
-```
-
-## Common Patterns
-
-### E-commerce Product Table
-
-```elixir
-def fields do
-  [
-    image: %{
-      label: "Image",
-      renderer: &render_product_image/1
-    },
-    name: %{
-      label: "Product",
-      sortable: true,
-      searchable: true
-    },
-    sku: %{
-      label: "SKU",
-      sortable: true,
-      searchable: true
-    },
-    price: %{
-      label: "Price",
-      sortable: true,
-      renderer: &format_currency/1
-    },
-    stock: %{
-      label: "Stock",
-      sortable: true,
-      renderer: &render_stock_status/1
-    },
-    status: %{
-      label: "Status",
-      sortable: true,
-      renderer: &render_product_status/1
-    }
-  ]
-end
-
-defp render_product_image(image_url) do
-  assigns = %{image_url: image_url}
-  ~H"""
-  <img src={@image_url} alt="Product" class="w-12 h-12 object-cover rounded" />
-  """
-end
-
-defp render_stock_status(quantity) do
-  assigns = %{quantity: quantity}
-  ~H"""
-  <span class={[
-    "text-sm font-medium",
-    cond do
-      @quantity > 50 -> "text-green-600"
-      @quantity > 10 -> "text-yellow-600"
-      @quantity > 0 -> "text-orange-600"
-      true -> "text-red-600"
-    end
-  ]}>
-    <%= @quantity %> in stock
-  </span>
-  """
-end
-```
-
-### User Management Table
-
-```elixir
-def fields do
-  [
-    avatar: %{
-      label: "Avatar",
-      renderer: &render_avatar/2
-    },
-    name: %{
-      label: "Name",
-      sortable: true,
-      searchable: true
-    },
-    email: %{
-      label: "Email",
-      sortable: true,
-      searchable: true
-    },
-    role: %{
-      label: "Role",
-      sortable: true,
-      renderer: &render_role_badge/1
-    },
-    last_sign_in: %{
-      label: "Last Active",
-      sortable: true,
-      renderer: &format_relative_time/1
-    },
-    active: %{
-      label: "Status",
-      sortable: true,
-      renderer: &render_user_status/1
-    }
-  ]
-end
-
-defp render_avatar(_avatar, user) do
-  assigns = %{user: user}
-  ~H"""
-  <div class="flex items-center">
-    <img src={@user.avatar_url || "/images/default-avatar.png"} 
-         alt={@user.name} 
-         class="w-8 h-8 rounded-full" />
-  </div>
-  """
-end
-
-defp render_role_badge(role) do
-  assigns = %{role: role}
-  ~H"""
-  <span class={[
-    "px-2 py-1 text-xs font-medium rounded-full",
-    case @role do
-      "admin" -> "bg-purple-100 text-purple-700"
-      "manager" -> "bg-blue-100 text-blue-700"
-      "user" -> "bg-gray-100 text-gray-700"
-    end
-  ]}>
-    <%= String.capitalize(@role) %>
-  </span>
   """
 end
 ```
@@ -592,14 +471,15 @@ end
 ### For Simple Tables (Single Schema)
 1. Use the LiveResource with `schema: YourSchema`
 2. Field keys must match your schema attributes
-3. No `assoc:` needed - LiveTable handles everything
+3. Joined columns need a data provider
 
 ### For Custom Queries
 1. Use the LiveResource (no schema)
 2. Assign `:data_provider` before LiveTable handles URL params, usually in `mount/3`
 3. Field keys must match your query's select keys
-4. Select a unique `id` for each row (usually `id: o.id`). LiveTable identifies rows by the
-   primary key of the query's root schema, and raises when a row lacks it
+4. Select the root schema's primary key (usually `id: o.id`), unique per row. LiveTable identifies
+   rows by it, and raises when a row lacks it. If joins repeat the root's rows, start the query from
+   the joined table instead
 5. Use `assoc: {:alias_name, :field}` for sortable or searchable joined fields
 6. The alias_name must match your query's `as:` alias
 
@@ -615,7 +495,7 @@ end
 
 **Search not finding results?**
 - Verify `searchable: true` is set
-- Search only works on text/string fields
+- On PostgreSQL any column can be searched, numbers included. Matching ignores case and `%` and `_` are plain characters
 - For custom queries: searchable joined fields need `assoc: {:alias, :field}` with a matching named binding
 
 ## Actions
@@ -656,7 +536,7 @@ end
 ```
 
 ```heex
-<%# In your template %>
+<%!-- In your template --%>
 <.live_table
   fields={fields()}
   filters={filters()}
@@ -686,7 +566,7 @@ end
 ### Action Component Assigns
 
 Each action component receives assigns with:
-- `@record` - The full record for that row
+- `@record` - The row's record: the keys in `fields/0` and the primary key, or your query's `select`
 - `@context` - The `context` map passed to `<.live_table>` (default `%{}`)
 - `@nonce` - The table's CSP nonce, or `nil`
 - `@table_id` - The table's `id`
@@ -826,7 +706,11 @@ end
 def handle_event("publish", %{"id" => id}, socket) do
   product = Products.get_product!(id)
   {:ok, _} = Products.update_product(product, %{published: true})
-  
+  LiveTable.broadcast(MyApp.PubSub, "products", [product.id])
+
   {:noreply, put_flash(socket, :info, "Product published")}
 end
 ```
+
+The broadcast updates the row on screen, here and in other open tables. It needs
+`LiveTable.subscribe/3` in `mount/3`: see [Live Rows](live-rows.md).

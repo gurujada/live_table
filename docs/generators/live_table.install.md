@@ -7,7 +7,7 @@ Installs and configures LiveTable in your Phoenix application.
 This task requires the optional `:igniter` dependency in your app:
 
 ```elixir
-{:igniter, "~> 0.7", only: :dev, runtime: false}
+{:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 ```
 
 ```bash
@@ -28,13 +28,12 @@ config :live_table, repo: YourApp.Repo
 
 ### 2. Sutra UI
 
-Adds `{:sutra_ui, "~> 0.4.0"}`, the recommended UI components, to your deps. Run
-`mix sutra_ui.install` afterwards to set up its CSS. To use your own components,
-remove it and see [Custom Components](../custom-components.html).
+Adds `{:sutra_ui, "~> 0.5.0"}`, the recommended UI components, to your deps. To use your own
+components, remove it and see [Custom Components](../custom-components.md).
 
 ### 3. Typst
 
-Adds `{:typst, "~> 0.4.4"}` for PDF exports. Remove it if you don't need PDF; the PDF option
+Adds `{:typst, "~> 0.5.0"}` for PDF exports. Remove it if you don't need PDF; the PDF option
 is then hidden.
 
 ### 4. Exports route
@@ -65,6 +64,9 @@ classes LiveTable's markup uses:
 mix sutra_ui.install
 ```
 
+It sets up the CSS and the JavaScript hooks. If your app has daisyUI, which a new Phoenix 1.8 app
+does, see [Sutra UI's installation guide](https://hexdocs.pm/sutra_ui/installation.html).
+
 ### 2. Restart Your Server
 
 ```bash
@@ -85,6 +87,6 @@ The installer creates `config/config.exs` if it is missing, and leaves it alone 
 
 ## See Also
 
-- [Installation Guide](../installation.html) - Full installation walkthrough
-- [Quick Start](../quick-start.html) - Create your first table
-- [mix live_table.gen.live](live_table.gen.live.html) - Generate LiveView with table
+- [Installation Guide](../installation.md) - Full installation walkthrough
+- [Quick Start](../quick-start.md) - Create your first table
+- [mix live_table.gen.live](live_table.gen.live.md) - Generate LiveView with table

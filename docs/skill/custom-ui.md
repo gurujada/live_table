@@ -28,12 +28,12 @@ defmodule MyAppWeb.CollegeLive.CustomHeader do
       for={%{}}
       id="college-controls-form"
       phx-change="sort"
-      phx-debounce={@table_options.search.debounce}
     >
       <input
         type="text"
         name="search"
         value={@options["filters"]["search"]}
+        phx-debounce={@table_options.search.debounce}
         autocomplete="off"
       />
 
@@ -70,9 +70,12 @@ Use these parameter names:
 - `search` for global search.
 - `per_page` for page size.
 - `filters[boolean_key]` as `"true"`/`"false"` for boolean filters.
-- `filters[select_key][id][]` for select values.
+- `filters[range_key][min]` and `filters[range_key][max]` for ranges.
+- `filters[select_key][id][]` for select values. Add a hidden blank one, so clearing the select is sent.
 - `filters[transformer_key][field]` for transformer payloads.
 - `phx-click="sort"` with `phx-value-clear_filters="true"` to clear filters.
+
+`phx-debounce` works on inputs, not on the form.
 
 Do not use custom header controls to manually query and assign rows.
 
@@ -85,12 +88,13 @@ config :live_table, components: MyAppWeb.TableComponents
 
 defmodule MyAppWeb.TableComponents do
   use LiveTable.Components.Sutra
+  use Phoenix.Component
 
   def per_page(assigns), do: ~H"..."
 end
 ```
 
-`use LiveTable.Components.Sutra` keeps Sutra UI for every callback not overridden. Without Sutra UI, implement the behaviour directly: `search/1`, `per_page/1`, `exports/1`, `empty_state/1`, plus `boolean_filter/1`, `range_filter/1`, `select_filter/1` for the filter types used.
+`use LiveTable.Components.Sutra` keeps Sutra UI for every callback not overridden. Without Sutra UI, implement the behaviour directly: `search/1`, `per_page/1`, `exports/1`, `empty_state/1`, plus `boolean_filter/1`, `range_filter/1`, `select_filter/1` for the filter types used. Each filter also gets `@nonce`.
 
 ## Custom Controls
 

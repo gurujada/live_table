@@ -3,8 +3,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @moduledoc """
     Installs and configures LiveTable in your Phoenix application.
 
-    Adds `:sutra_ui`, the recommended UI components. To use your own components
-    instead, remove it and see the Custom Components guide.
+    Adds `:sutra_ui`, the recommended UI components. Run `mix sutra_ui.install` afterwards: it
+    sets up their CSS and JavaScript hooks. To use your own components instead, remove it and
+    see the Custom Components guide.
 
     Adds `:typst` for PDF exports. Remove it if you don't need PDF.
 
@@ -18,7 +19,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     This task requires the `:igniter` dependency:
 
-        {:igniter, "~> 0.7", only: :dev, runtime: false}
+        {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 
     For manual installation without Igniter, see:
     https://hexdocs.pm/live_table/installation.html
@@ -42,8 +43,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       igniter
       |> configure_live_table(app_name)
-      |> add_dep({:sutra_ui, "~> 0.4.0"}, "Sutra UI")
-      |> add_dep({:typst, "~> 0.4.4"}, "Typst (PDF exports)")
+      |> add_dep({:sutra_ui, "~> 0.5.0"}, "Sutra UI")
+      |> add_dep({:typst, "~> 0.5.0"}, "Typst (PDF exports)")
       |> add_export_route()
       |> add_tailwind_source()
       |> add_notices()
@@ -154,7 +155,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> Igniter.add_notice("LiveTable has been successfully configured!")
       |> Igniter.add_notice("")
       |> Igniter.add_notice("Next steps:")
-      |> Igniter.add_notice("1. Set up Sutra UI: mix sutra_ui.install")
+      |> Igniter.add_notice(
+        "1. Set up Sutra UI, its CSS and its JavaScript hooks: mix sutra_ui.install"
+      )
       |> Igniter.add_notice(
         "   (or remove :sutra_ui and use your own components, see the Custom Components guide)"
       )
@@ -169,7 +172,7 @@ else
 
     Requires the `:igniter` dependency. Add to your mix.exs:
 
-        {:igniter, "~> 0.7", only: :dev, runtime: false}
+        {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 
     Then run `mix deps.get` and retry.
 
@@ -187,7 +190,7 @@ else
 
       Add to your mix.exs:
 
-          {:igniter, "~> 0.7", only: :dev, runtime: false}
+          {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 
       Then run:
 

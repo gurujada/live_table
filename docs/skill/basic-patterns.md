@@ -11,9 +11,6 @@ defmodule MyAppWeb.ContactLive.Index do
   use MyAppWeb, :live_view
   use LiveTable.LiveResource, schema: MyApp.Contacts.Contact
 
-  alias LiveTable.Boolean
-  import Ecto.Query
-
   def fields do
     [
       id: %{label: "ID", hidden: true},
@@ -51,9 +48,6 @@ Use this when rows need joins, computed fields, selected maps, or app-specific b
 defmodule MyAppWeb.InvoiceLive.Index do
   use MyAppWeb, :live_view
   use LiveTable.LiveResource
-
-  alias LiveTable.{Boolean, Range}
-  import Ecto.Query
 
   def mount(_params, _session, socket) do
     {:ok, assign(socket, :data_provider, {MyApp.Billing, :list_invoice_rows, []})}
@@ -144,13 +138,13 @@ end
 />
 ```
 
-Add `actions={actions()}` only when `actions/0` returns row actions. Optional: `id` (default `"live-table"`; every DOM id the table renders derives from it), `nonce` (CSP nonce for LiveTable's inline hook scripts) and `context` (a map passed to cards, actions and field components as `@context`, e.g. `%{current_user: @current_user}`).
+Add `actions={actions()}` only when `actions/0` returns row actions. Optional: `id` (default `"live-table"`; the table's other DOM ids derive from it, except row and filter ids), `nonce` (CSP nonce for LiveTable's inline hook scripts) and `context` (a map passed to cards, actions and field components as `@context`, e.g. `%{current_user: @current_user}`).
 
 ## Fields
 
 Field keys must match the data source:
 
-- Schema table: keys are schema fields.
+- Schema table: keys are schema fields. Only these keys and the primary key are selected, so add any other column a renderer, card or action reads with `hidden: true`.
 - Provider table: keys are selected map keys.
 - Card mode: fields can be hidden but should still describe searchable/sortable/filterable selected data.
 
@@ -170,7 +164,7 @@ name: %{
 }
 ```
 
-Use `assoc` only when the provider query has the matching named binding. Use `renderer/1` for value-only formatting, `renderer/2` when the full record is needed, `component/1` for `%{value: value, record: record}` assigns, and `component/2` for `(value, record)`.
+Use `assoc` only when the provider query has the matching named binding. Use `renderer/1` for value-only formatting, `renderer/2` when the full record is needed, `component/1` for assigns (`@value`, `@record`, `@context`, `@nonce`, `@table_id`), and `component/2` for `(value, record)`.
 
 For schema-backed tables, `computed` values are included in LiveTable's generated select. For provider tables, select the computed value in the provider query; use `computed` only when LiveTable needs the expression for sorting.
 

@@ -295,6 +295,12 @@ defmodule LiveTable.ParseHelpersTest do
       assert ParseHelpers.coerce_select_value("hello") == "hello"
     end
 
+    test "takes the id of a value that is a list, as LiveSelect posts it" do
+      assert ParseHelpers.coerce_select_value(~s(["active","Currently active"])) == "active"
+      assert ParseHelpers.coerce_select_value(~s([7,"Paper"])) == 7
+      assert ParseHelpers.coerce_select_value("[not json") == "[not json"
+    end
+
     test "passes through integer" do
       assert ParseHelpers.coerce_select_value(42) == 42
     end

@@ -84,39 +84,29 @@ defmodule LiveTable.Components.Sutra do
       id={@id}
       name="per_page"
       value={@value}
+      options={Enum.map(@sizes, &to_string/1)}
       class="w-24"
       trigger_class="w-full"
-    >
-      <:trigger>
-        {@value}
-      </:trigger>
-      <SutraUI.Select.select_option
-        :for={size <- @sizes}
-        value={to_string(size)}
-        label={to_string(size)}
-      />
-    </SutraUI.Select.select>
+      label="Rows per page"
+    />
     """
   end
 
   @impl true
   def exports(assigns) do
     ~H"""
-    <SutraUI.DropdownMenu.dropdown_menu id={@id}>
+    <SutraUI.DropdownMenu.dropdown_menu id={@id} nonce={assigns[:nonce]}>
       <:trigger>
         <span class="flex items-center gap-2">
           <.download_icon /> Export
         </span>
       </:trigger>
-      <SutraUI.DropdownMenu.dropdown_item :for={format <- @formats}>
-        <button
-          type="button"
-          class="flex items-center gap-2"
-          phx-click="export"
-          phx-value-format={format}
-        >
-          <.download_icon /> Export as {String.upcase(to_string(format))}
-        </button>
+      <SutraUI.DropdownMenu.dropdown_item
+        :for={format <- @formats}
+        phx-click="export"
+        phx-value-format={format}
+      >
+        <.download_icon /> Export as {String.upcase(to_string(format))}
       </SutraUI.DropdownMenu.dropdown_item>
     </SutraUI.DropdownMenu.dropdown_menu>
     """
@@ -206,7 +196,8 @@ defmodule LiveTable.Components.Sutra do
       </label>
       <div class="mt-3">
         <SutraUI.RangeSlider.range_slider
-          name={@key}
+          nonce={assigns[:nonce]}
+          name={to_string(@key)}
           id={"range_filter[#{@key}]"}
           min={@filter.options.min}
           max={@filter.options.max}
@@ -232,6 +223,7 @@ defmodule LiveTable.Components.Sutra do
       </label>
       <.live_component
         module={SutraUI.LiveSelect}
+        nonce={assigns[:nonce]}
         field={Phoenix.Component.to_form(%{})["filters[#{@key}]"]}
         id={"#{@key}"}
         placeholder={@filter.options.placeholder}

@@ -11,45 +11,37 @@ This guide walks you through setting up LiveTable in your Phoenix application.
 
 ## Quick Installation
 
-### Step 1: Add Dependency
+### Step 1: Add the dependencies
 
 ```elixir
 # mix.exs
 def deps do
   [
-    {:live_table, "~> 0.5.0"}
+    {:live_table, "~> 0.5.0"},
+    # for the installer and the generator
+    {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
   ]
 end
 ```
 
-```bash
-mix deps.get
-```
-
-### Step 2: Run Installer
-
-If you want to use installer/generator tasks, add the optional Igniter dependency first:
-
-```elixir
-{:igniter, "~> 0.7", only: :dev, runtime: false}
-```
+### Step 2: Run the installers
 
 ```bash
 mix deps.get
-```
-
-```bash
 mix live_table.install
+mix sutra_ui.install
 ```
 
-The installer automatically:
+`mix live_table.install`:
 - Adds LiveTable configuration to `config/config.exs`
 - Adds [Sutra UI](https://github.com/gurujada/sutra_ui), the recommended UI components
 - Adds [`typst`](https://hex.pm/packages/typst) for PDF exports (remove it if you don't need PDF)
 - Adds the exports route to your router (`forward "/live_table/exports", LiveTable.ExportPlug`)
 - Adds `@source "../../deps/live_table/lib";` to `assets/css/app.css`, so Tailwind generates the classes LiveTable's markup uses
 
-Then set up Sutra UI's CSS with `mix sutra_ui.install` (see the [Sutra UI installation guide](https://hexdocs.pm/sutra_ui/readme.html#installation)).
+`mix sutra_ui.install` sets up Sutra UI's CSS, adds its JavaScript hooks to `app.js`, and prints what
+is left to do. A new Phoenix 1.8 app also ships daisyUI, which clashes with Sutra UI: see
+[Sutra UI's installation guide](https://hexdocs.pm/sutra_ui/installation.html).
 
 To use your own components instead, remove `sutra_ui` from your deps and follow [Custom Components](custom-components.md).
 
@@ -59,17 +51,15 @@ To use your own components instead, remove `sutra_ui` from your deps and follow 
 mix phx.server
 ```
 
-That's it! See the [Quick Start Guide](quick-start.html) to create your first table.
-
-> **Note:** LiveTable uses runtime hooks, so no JavaScript configuration is required. 
-> Hooks are automatically registered when your LiveView renders.
+See the [Quick Start](quick-start.md) to create your first table.
 
 ---
 
 ## Manual Configuration
 
-If the installer doesn't work for your project structure, add `{:sutra_ui, "~> 0.4.0"}` to your deps
-(or configure [your own components](custom-components.md)), and add to `config/config.exs`:
+If the installer doesn't work for your project structure, add `{:sutra_ui, "~> 0.5.0"}` to your deps
+and run `mix sutra_ui.install` (or configure [your own components](custom-components.md)). Then add to
+`config/config.exs`:
 
 ```elixir
 config :live_table, repo: YourApp.Repo
@@ -96,7 +86,7 @@ that `mix live_table.install` adds. It ships precompiled, so there is nothing to
 server. Without it, the PDF option isn't shown, even if `formats` lists `:pdf`:
 
 ```elixir
-{:typst, "~> 0.4.4"}
+{:typst, "~> 0.5.0"}
 ```
 
 ---
@@ -118,7 +108,11 @@ defmodule YourAppWeb.TestLive do
     ]
   end
 
-  def filters, do: []
+  def render(assigns) do
+    ~H"""
+    <.live_table fields={fields()} filters={filters()} options={@options} streams={@streams} />
+    """
+  end
 end
 ```
 
@@ -127,7 +121,7 @@ end
 live "/test", TestLive
 ```
 
-Visit `/test` - you should see a working table!
+Visit `/test`.
 
 ---
 
@@ -136,7 +130,7 @@ Visit `/test` - you should see a working table!
 ### Exports failing
 
 - Check that your router has `forward "/live_table/exports", LiveTable.ExportPlug`
-- For PDF, check that `{:typst, "~> 0.4.4"}` is in your deps
+- For PDF, check that `{:typst, "~> 0.5.0"}` is in your deps
 - See [Exports](api/exports.md#troubleshooting)
 
 ### "Unknown column" errors
@@ -144,13 +138,13 @@ Visit `/test` - you should see a working table!
 - Field keys must match your schema field names exactly
 - For custom queries, field keys must match your `select` clause keys
 
-See the [Troubleshooting Guide](troubleshooting.html) for more detailed solutions.
+See the [Troubleshooting Guide](troubleshooting.md).
 
 ---
 
 ## Next Steps
 
-- [Quick Start](quick-start.html) - Build your first table
-- [Fields API](api/fields.html) - Field configuration options  
-- [Filters API](api/filters.html) - Add filtering to your tables
-- [Table Options](api/table-options.html) - Pagination, exports, debug mode
+- [Quick Start](quick-start.md) - Build your first table
+- [Fields API](api/fields.md) - Field configuration options
+- [Filters API](api/filters.md) - Add filtering to your tables
+- [Table Options](api/table-options.md) - Pagination, exports, debug mode

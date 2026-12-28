@@ -15,7 +15,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     This task requires the `:igniter` dependency:
 
-        {:igniter, "~> 0.7", only: :dev, runtime: false}
+        {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 
     For manual setup, generate with `mix phx.gen.live` and wire LiveTable manually.
     """
@@ -364,7 +364,7 @@ else
 
     Requires the `:igniter` dependency. Add to your mix.exs:
 
-        {:igniter, "~> 0.7", only: :dev, runtime: false}
+        {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 
     Then run `mix deps.get` and retry.
 
@@ -382,7 +382,7 @@ else
 
       Add to your mix.exs:
 
-          {:igniter, "~> 0.7", only: :dev, runtime: false}
+          {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 
       Then run:
 

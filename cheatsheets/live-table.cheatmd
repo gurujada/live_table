@@ -7,12 +7,14 @@
 
 ```elixir
 # mix.exs
-{:live_table, "~> 0.4.2"}
+{:live_table, "~> 0.5.0"},
+{:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
 ```
 
 ```bash
 mix deps.get
 mix live_table.install
+mix sutra_ui.install
 ```
 
 ### Configuration
@@ -20,9 +22,10 @@ mix live_table.install
 
 ```elixir
 # config/config.exs
-config :live_table,
-  repo: MyApp.Repo,
-  pubsub: MyApp.PubSub
+config :live_table, repo: MyApp.Repo
+
+# router.ex, outside any scope that pipes through :browser
+forward "/live_table/exports", LiveTable.ExportPlug
 ```
 
 ## Basic Usage
@@ -71,7 +74,7 @@ end
 | `searchable` | boolean | Include in text search |
 | `hidden` | boolean | Hide from display (default: false) |
 | `renderer` | function/1 or /2 | Custom cell renderer |
-| `component` | function/1 | Component with `@value`, `@record` |
+| `component` | function/1 | Component with `@value`, `@record`, `@context`, `@nonce`, `@table_id` |
 | `empty_text` | string | Display when value is nil |
 | `computed` | dynamic | Calculated field |
 | `assoc` | tuple | For joined fields: `{:alias, :field}` |
@@ -115,11 +118,12 @@ def table_options do
       enabled: true,
       mode: :buttons,        # or :infinite_scroll (card mode only)
       sizes: [10, 25, 50],
-      default_size: 25
+      default_size: 10,
+      max_per_page: 50
     },
     sorting: %{
       enabled: true,
-      default_sort: [name: :asc]
+      default_sort: [id: :asc]
     },
     exports: %{
       enabled: true,
@@ -128,11 +132,13 @@ def table_options do
     search: %{
       enabled: true,
       debounce: 300,
-      placeholder: "Search..."
+      placeholder: "Search...",
+      mode: :auto            # :ilike or :like_lower
     },
     mode: :table,            # or :card
     use_streams: true,
     fixed_header: false,
+    max_filters: 3,          # more than this start hidden
     debug: :off              # :query or :trace
   }
 end
@@ -216,6 +222,52 @@ end
 />
 ```
 
+### Bulk Actions
+{: .col-2}
+
+```elixir
+def bulk_actions do
+  [
+    archive: %{
+      label: "Archive",
+      confirm: "Archive these products?",
+      handler: &archive/2
+    }
+  ]
+end
+
+defp archive(query, socket) do
+  Repo.update_all(query, set: [archived: true])
+  put_flash(socket, :info, "Archived.")
+end
+```
+
+```heex
+<.live_table
+  fields={fields()}
+  filters={filters()}
+  options={@options}
+  streams={@streams}
+  bulk_actions={bulk_actions()}
+/>
+```
+
+## Live Rows
+
+### Subscribe and Broadcast
+{: .col-2}
+
+```elixir
+def mount(_params, _session, socket) do
+  {:ok, LiveTable.subscribe(socket, MyApp.PubSub, "products")}
+end
+```
+
+```elixir
+# wherever rows are created, updated or deleted
+LiveTable.broadcast(MyApp.PubSub, "products", [product.id])
+```
+
 ## Custom Queries
 
 ### Data Provider Pattern
@@ -235,11 +287,15 @@ defmodule MyAppWeb.ReportLive.Index do
   def fields do
     [
       # Keys must match select clause
-      order_id: %{label: "Order", sortable: true},
+      order_id: %{
+        label: "Order",
+        sortable: true,
+        computed: dynamic([o], o.id)  # not a column of orders
+      },
       customer_name: %{
         label: "Customer",
         sortable: true,
-        assoc: {:customers, :name}  # for sorting
+        assoc: {:customers, :name}  # for sorting and searching
       }
     ]
   end
@@ -256,6 +312,7 @@ def list_with_joins do
     on: o.customer_id == c.id,
     as: :customers,  # alias for assoc
     select: %{
+      id: o.id,          # the primary key, required
       order_id: o.id,
       customer_name: c.name
     }
@@ -287,9 +344,10 @@ Output appears in terminal (dev only).
 | Callback | Required | Description |
 |----------|----------|-------------|
 | `fields/0` | Yes | Column definitions |
-| `filters/0` | Yes | Filter definitions |
+| `filters/0` | No | Filter definitions |
 | `table_options/0` | No | Table configuration |
 | `actions/0` | No | Row actions |
+| `bulk_actions/0` | No | Actions on chosen rows |
 
 ### Pagination Modes
 {: .col-2}

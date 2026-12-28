@@ -102,4 +102,9 @@ tables update too.
 
 ## Requirements
 
-A single-column primary key. Bulk actions work in table and card mode, with or without streams.
+- A single-column primary key.
+- With a data provider, the `id` you select must be the root schema's primary key. If it is another
+  table's, the action finds no rows, or the wrong ones. Start the query from the table the rows stand
+  for.
+
+Bulk actions work in table and card mode, with or without streams.

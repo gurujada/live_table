@@ -11,7 +11,8 @@ A Phoenix LiveView component library for building dynamic, interactive data tabl
 - **Smart Sorting** - Multi-column sorting with shift-click support
 - **Flexible Pagination** - Standard pagination or infinite scroll
 - **Export Capabilities** - CSV and PDF exports, served as a direct download
-- **Real-time Updates** - Built for Phoenix LiveView with instant feedback
+- **Bulk Actions** - Select rows, or every matching row, and act on them
+- **Live Rows** - Open tables update when data changes
 - **Multiple View Modes** - Table and card layouts with custom components
 - **Complex Queries** - Full support for joins, aggregations, and computed fields
 
@@ -21,11 +22,12 @@ A Phoenix LiveView component library for building dynamic, interactive data tabl
 
 ## Quick Start
 
-**1. Add dependency:**
+**1. Add dependencies:**
 
 ```elixir
 # mix.exs
-{:live_table, "~> 0.5.0"}
+{:live_table, "~> 0.5.0"},
+{:igniter, "~> 0.7", only: [:dev, :test], runtime: false} # for the installer
 ```
 
 **2. Install:**
@@ -34,7 +36,9 @@ A Phoenix LiveView component library for building dynamic, interactive data tabl
 mix deps.get && mix live_table.install && mix sutra_ui.install
 ```
 
-The installer adds [Sutra UI](https://github.com/gurujada/sutra_ui), the recommended UI components. Prefer your own? Remove `sutra_ui` and see [Custom Components](https://hexdocs.pm/live_table/custom-components.html).
+The first installer adds [Sutra UI](https://github.com/gurujada/sutra_ui), the UI components. The second sets up its CSS and JavaScript hooks, and prints what is left to do. A new Phoenix app also ships daisyUI, which clashes with it: see [Sutra UI's installation guide](https://hexdocs.pm/sutra_ui/installation.html).
+
+Prefer your own components? Remove `sutra_ui` and see [Custom Components](https://hexdocs.pm/live_table/custom-components.html).
 
 **3. Create a table:**
 
@@ -66,7 +70,7 @@ end
 **4. Render it:**
 
 ```heex
-<%# lib/my_app_web/live/product_live/index.html.heex %>
+<%!-- lib/my_app_web/live/product_live/index.html.heex --%>
 <.live_table fields={fields()} filters={filters()} options={@options} streams={@streams} />
 ```
 
@@ -76,12 +80,13 @@ end
 
 - [Installation Guide](https://hexdocs.pm/live_table/installation.html)
 - [Quick Start Tutorial](https://hexdocs.pm/live_table/quick-start.html)
-- [API Reference](https://hexdocs.pm/live_table/api-reference.html)
-- [Transformers Guide](https://hexdocs.pm/live_table/transformers.html) - LiveTable's most powerful feature
+- [Bulk Actions](https://hexdocs.pm/live_table/bulk-actions.html) and [Live Rows](https://hexdocs.pm/live_table/live-rows.html)
+- [Transformers](https://hexdocs.pm/live_table/transformers.html) - Filters that change the whole query
+- [Upgrading and changes](https://github.com/gurujada/live_table/blob/master/CHANGELOG.md)
 
 ## AI/LLM Integration
 
-LiveTable includes [usage rules](https://hexdocs.pm/live_table/usage_rules.html) for AI assistants to provide accurate code suggestions.
+The package includes `SKILL.md` and [usage rules](https://hexdocs.pm/live_table/usage_rules.html). Coding agents find them in `deps/live_table`.
 
 ## License
 

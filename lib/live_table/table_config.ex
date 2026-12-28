@@ -49,7 +49,14 @@ defmodule LiveTable.TableConfig do
     # Unknown formats raise; PDF is dropped without :typst. Custom controls read the
     # formats from here, so they only offer exports that work.
     |> update_in([:exports, :formats], &LiveTable.Export.validate_formats!/1)
+    |> stream_infinite_scroll()
   end
+
+  # Each page is added to the ones before it, which only a stream does.
+  defp stream_infinite_scroll(%{pagination: %{mode: :infinite_scroll}} = options),
+    do: %{options | use_streams: true}
+
+  defp stream_infinite_scroll(options), do: options
 
   @doc """
   Determines the search mode based on configuration and database adapter.

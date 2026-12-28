@@ -9,12 +9,11 @@ defmodule LiveTable.Transformer do
 
   ## Why Transformers?
 
-  Transformers are LiveTable's most powerful feature, enabling:
+  Use one for:
 
   - Complex multi-table filtering that can't be expressed with simple conditions
   - Dynamic sorting based on user input
   - Aggregations and computed metrics
-  - Role-based query modifications
   - Any custom query logic
 
   ## Basic Usage
@@ -52,20 +51,27 @@ defmodule LiveTable.Transformer do
 
   ## Configuration Options
 
+  - `:render` - Function component for the filter bar. Gets `@key`, `@label` and `@value`, the applied
+    data. Without it the transformer shows nothing there.
+  - `:label` - Passed to `:render`.
   - `:query_transformer` - Required. Function or `{module, function}` tuple.
     - Function: `&my_function/2` or `fn query, data -> query end`
     - MFA: `{MyApp.Filters, :transform_query}`
 
   ## State Management
 
-  Transformer state persists in URL parameters. Access applied data in templates:
+  The state is in the URL, so anyone can change it: never use it for permissions. Scope the data
+  provider instead. To read the applied data in a template:
 
-      Map.get(@options["filters"], :my_transformer).options.applied_data["field"]
+      case @options["filters"][:my_transformer] do
+        nil -> nil
+        transformer -> transformer.options.applied_data["field"]
+      end
 
   ## See Also
 
   - [Transformers API Reference](transformers.html) - Complete documentation with examples
-  - [Complex Queries Guide](complex-queries.html) - Real-world transformer patterns
+  - [Complex Queries Guide](complex-queries.html) - Joins and aggregates
   """
 
   defstruct [:key, :options]

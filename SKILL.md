@@ -1,6 +1,6 @@
 ---
 name: livetable
-description: Use when building, modifying, or reviewing Phoenix LiveView tables with LiveTable, including schema-backed tables, context-owned data providers, joined queries, filters, transformers, card mode, infinite scroll, custom headers, custom controls, custom content, actions, exports, and query behavior. Use this to avoid hallucinated LiveTable APIs and to stay on LiveTable's public authoring surface.
+description: Use when building, modifying, or reviewing Phoenix LiveView tables with LiveTable, including schema-backed tables, context-owned data providers, joined queries, filters, transformers, card mode, infinite scroll, custom headers, custom controls, custom content, actions, bulk actions, live updates, exports, and query behavior. Use this to avoid hallucinated LiveTable APIs and to stay on LiveTable's public authoring surface.
 ---
 
 # LiveTable
@@ -42,9 +42,10 @@ Use these from application code:
 
 - `use LiveTable.LiveResource, schema: MyApp.Schema` for direct single-schema tables.
 - `use LiveTable.LiveResource` plus `assign(:data_provider, {Module, :function, args})` for joined/custom/computed queries.
-- `fields/0`, `filters/0`, `actions/0`, and `table_options/0` in the LiveView.
+- `fields/0`, `filters/0`, `actions/0`, `bulk_actions/0`, and `table_options/0` in the LiveView.
 - `<.live_table fields={fields()} filters={filters()} options={@options} streams={@streams} />`.
-- `actions={actions()}` only when row actions exist.
+- `actions={actions()}` only when row actions exist, and `bulk_actions={bulk_actions()}` only when bulk actions do.
+- `LiveTable.subscribe/3` and `LiveTable.broadcast/3` to keep open tables up to date.
 - Filter constructors: `LiveTable.Boolean.new/3`, `LiveTable.Range.new/3`, `LiveTable.Select.new/3`, `LiveTable.Transformer.new/2`.
 
 Do not call LiveTable internals from application code:
@@ -56,7 +57,7 @@ Do not call LiveTable internals from application code:
 
 ## Load The Relevant Reference
 
-- For API boundaries and review checklists, read `docs/skill/public-api.md`.
+- For API boundaries, bulk actions, live updates and review checklists, read `docs/skill/public-api.md`.
 - For schema-backed tables, joined providers, fields, actions, renderers, fixed headers, and exports, read `docs/skill/basic-patterns.md`.
 - For pagination, sorting, search, exports, debug, fixed headers, streams, max filters, empty state, and display modes, read `docs/skill/table-options.md`.
 - For `Boolean`, `Range`, `Select`, and `Transformer` details, read `docs/skill/filters-transformers.md`.
@@ -69,6 +70,8 @@ Do not call LiveTable internals from application code:
 - Field keys must match schema fields for schema-backed tables.
 - Field keys must match selected map keys for provider-backed tables.
 - Provider functions must return Ecto queries, not lists. LiveTable owns query execution.
+- Provider selects must include the root schema's primary key, unique per row. LiveTable raises without it.
+- Scope rows to the current user through provider arguments, never through a filter or transformer: their data comes from the URL.
 - Use named bindings (`as: :customer`) when fields or filters reference joined tables with `assoc: {:customer, :name}`.
 - Use ordinary filters for simple field conditions.
 - Use `Transformer.new/2` for query-shaping behavior: rank/eligibility logic, dynamic sort modes, subqueries, aggregations, `group_by`, `having`, date windows, or app-specific query branches.

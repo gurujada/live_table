@@ -16,7 +16,7 @@ def table_options do
 end
 ```
 
-The card component receives `%{record: record}`:
+The card component receives `@record`, `@row_id` (for bulk-action checkboxes), `@context`, `@nonce` and `@table_id`:
 
 ```elixir
 defp project_card(assigns) do
@@ -65,7 +65,7 @@ def table_options do
 end
 ```
 
-Do not write your own `handle_event("load_more", ...)`. LiveTable's generated code and component already wire `phx-viewport-bottom` and the internal load-more behavior for infinite scroll.
+Do not write your own `handle_event("load_more", ...)`. LiveTable's generated code and component already wire `phx-viewport-bottom` and the internal load-more behavior for infinite scroll. Infinite scroll always uses streams, whatever `use_streams` says.
 
 ## Fields Still Matter In Card Mode
 
@@ -95,9 +95,6 @@ Use card mode with infinite scroll when records are naturally consumed as a desc
 defmodule MyAppWeb.AuditLogLive.Index do
   use MyAppWeb, :live_view
   use LiveTable.LiveResource
-
-  alias LiveTable.{Boolean, Select, Transformer}
-  import Ecto.Query
 
   def mount(_params, _session, socket) do
     {:ok, assign(socket, :data_provider, {MyApp.Audit, :list_events, []})}
@@ -139,6 +136,8 @@ defmodule MyAppWeb.AuditLogLive.Index do
         })
     ]
   end
+
+  # window_filter/1 and audit_event_card/1 are function components in this module
 
   def table_options do
     %{

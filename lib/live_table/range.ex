@@ -13,9 +13,12 @@ defmodule LiveTable.Range do
   - `:min` - Minimum value of the range
   - `:max` - Maximum value of the range
   - `:step` - Step increment (integer for integers, float for decimals)
-  - `:default_min` - Default minimum selected value (defaults to `:min`)
-  - `:default_max` - Default maximum selected value (defaults to `:max`)
+  - `:default_min`, `:default_max` - Where the slider starts (defaults to `:min` and `:max`). Rows
+    aren't filtered until someone moves it
   - `:pips` - Show scale markers (boolean)
+  - `:pips_mode` - `"positions"` (default), `"count"`, `"values"` or `"steps"`
+  - `:pips_values` - Percentages for `"positions"`, values for `"values"`
+  - `:slider_options` - `%{tooltips: true}` shows the value on the handles
   - `:css_classes` - CSS classes for the main container
   - `:slider_classes` - CSS classes for the slider element
   - `:label_classes` - CSS classes for the label element
