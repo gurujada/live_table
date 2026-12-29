@@ -38,8 +38,7 @@ defmodule LiveTable.MixProject do
       {:igniter, "~> 0.7", optional: true},
       {:ex_doc, "~> 0.39", only: :dev, runtime: false},
       {:ecto_sql, "~> 3.13", only: [:dev, :test]},
-      # Until 0.5.0 is on Hex; then {:sutra_ui, "~> 0.5.0", optional: true}
-      {:sutra_ui, "~> 0.5.0", github: "gurujada/sutra_ui", branch: "master", optional: true},
+      {:sutra_ui, "~> 0.5.0", optional: true},
       {:typst, "~> 0.4.4 or ~> 0.5.0", optional: true},
       {:lazy_html, ">= 0.1.0", only: :test}
     ]
