@@ -5,7 +5,7 @@ All notable changes to LiveTable will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.5.0] - Unreleased
+## [0.5.0] - 2026-12-29
 
 ### Added
 
@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `search: %{mode: ...}` in the app's `defaults` is no longer ignored.
 - `LiveTable.subscribe/3` can be called for more than one topic.
 - LiveTable installs next to Igniter 0.8 and 0.9, and `typst` 0.5.
+- `mix live_table.gen.live`: the generated page no longer loads every row, compiles in an app with Sutra UI, and warns when the app has scopes.
 
 ## [0.4.2] - 2026-07-07
 

@@ -3,8 +3,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @moduledoc """
     Installs and configures LiveTable in your Phoenix application.
 
-    Adds `:sutra_ui`, the recommended UI components. Run `mix sutra_ui.install` afterwards: it
-    sets up their CSS and JavaScript hooks. To use your own components instead, remove it and
+    Adds `:sutra_ui`, the recommended UI components. Run `mix deps.get` and
+    `mix sutra_ui.install` afterwards: it sets up their CSS and JavaScript hooks. To use your own components instead, remove it and
     see the Custom Components guide.
 
     Adds `:typst` for PDF exports. Remove it if you don't need PDF.
@@ -156,7 +156,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> Igniter.add_notice("")
       |> Igniter.add_notice("Next steps:")
       |> Igniter.add_notice(
-        "1. Set up Sutra UI, its CSS and its JavaScript hooks: mix sutra_ui.install"
+        "1. Set up Sutra UI, its CSS and its JavaScript hooks: mix deps.get && mix sutra_ui.install"
       )
       |> Igniter.add_notice(
         "   (or remove :sutra_ui and use your own components, see the Custom Components guide)"

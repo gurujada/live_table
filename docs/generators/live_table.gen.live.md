@@ -226,10 +226,12 @@ end
 - Removes action slots (pass an `actions` assign to `<.live_table>` to add them back)
 - Maintains streams-based rendering
 
-### Non-Destructive
-- Only modifies the index LiveView
-- Leaves show, form, and other files untouched
-- Preserves all phx.gen.live functionality
+### Other files
+- The form and the context stay as Phoenix wrote them
+- In an app without `core_components.ex`, as with Sutra UI, the show page uses a `<dl>` instead of
+  Phoenix's `<.list>`, and `core_components.ex` isn't created again
+- Phoenix's two tests for editing and deleting from the index fail: the table has no such links until
+  you add [actions](../configuration.md#actions-assign), and its rows are `#resource-1`, not `#users-1`
 
 ## Advanced Customization
 
@@ -285,11 +287,13 @@ end
 
 ## Limitations
 
-1. **Single Schema Only**: Works with single-schema queries. For complex queries with joins, use manual LiveTable setup.
+1. **Scopes**: In an app with `phx.gen.auth`, the table lists every row, not only the current user's. Give it a [query for the user](../api/transformers.md#scoping-rows-to-the-current-user).
 
-2. **Basic Filters**: Generated filters use default settings. Customize min/max values and other options as needed.
+2. **Single Schema Only**: Works with single-schema queries. For complex queries with joins, use manual LiveTable setup.
 
-3. **No Custom Queries**: Generated code uses the schema directly. For custom queries, you'll need to manually set up a data provider.
+3. **Basic Filters**: Generated filters use default settings. Customize min/max values and other options as needed.
+
+4. **No Custom Queries**: Generated code uses the schema directly. For custom queries, you'll need to manually set up a data provider.
 
 ## Next Steps
 

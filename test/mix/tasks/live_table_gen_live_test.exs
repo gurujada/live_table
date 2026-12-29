@@ -15,6 +15,69 @@ defmodule Mix.Tasks.LiveTable.Gen.LiveTest do
     :ok
   end
 
+  describe "Phoenix's files" do
+    alias Mix.Tasks.LiveTable.Gen.Live
+
+    @index """
+      def mount(_params, _session, socket) do
+        {:ok,
+         socket
+         |> assign(:page_title, "Listing Products")
+         |> stream(:products, list_products())}
+      end
+
+      def handle_event("delete", %{"id" => id}, socket) do
+        product = Products.get_product!(id)
+        {:ok, _} = Products.delete_product(product)
+
+        {:noreply, stream_delete(socket, :products, product)}
+      end
+
+      defp list_products() do
+        Products.list_products()
+      end
+    end
+    """
+
+    test "the index doesn't load the rows itself, and deletes from the table" do
+      index = Live.adapt_index(@index)
+
+      refute index =~ "list_products"
+      assert index =~ ~s{|> assign(:page_title, "Listing Products")\}}
+      assert index =~ "stream_delete(socket, :resources, product)"
+    end
+
+    test "a scoped index keeps the function that its messages use" do
+      index =
+        @index
+        |> String.replace("list_products()", "list_products(socket.assigns.current_scope)")
+        |> String.replace("  defp list", """
+          def handle_info({_type, %Product{}}, socket) do
+            {:noreply, stream(socket, :products, list_products(socket.assigns.current_scope), reset: true)}
+          end
+
+          defp list\
+        """)
+        |> Live.adapt_index()
+
+      refute index =~ "|> stream("
+      assert index =~ "defp list_products("
+    end
+
+    test "the page of one row needs no list component" do
+      show =
+        Live.adapt_show("""
+              <.list>
+                <:item title="Name">{@product.name}</:item>
+              </.list>
+        """)
+
+      assert show =~ ~s(<dt class="w-40 font-medium">Name</dt><dd>{@product.name}</dd>)
+      refute show =~ "item"
+      refute show =~ ".list"
+    end
+  end
+
   describe "argument parsing" do
     @tag :tmp_dir
     test "requires at least 3 arguments", %{tmp_dir: tmp_dir} do

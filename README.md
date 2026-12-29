@@ -33,7 +33,10 @@ A Phoenix LiveView component library for building dynamic, interactive data tabl
 **2. Install:**
 
 ```bash
-mix deps.get && mix live_table.install && mix sutra_ui.install
+mix deps.get
+mix live_table.install
+mix deps.get              # what it added
+mix sutra_ui.install
 ```
 
 The first installer adds [Sutra UI](https://github.com/gurujada/sutra_ui), the UI components. The second sets up its CSS and JavaScript hooks, and prints what is left to do. A new Phoenix app also ships daisyUI, which clashes with it: see [Sutra UI's installation guide](https://hexdocs.pm/sutra_ui/installation.html).

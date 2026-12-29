@@ -40,7 +40,26 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       case parse_args(argv) do
         {:ok, context, schema, table, fields} ->
+          web_dir = "lib/#{Igniter.Project.Application.app_name(igniter)}_web"
+          core_components = Path.join(web_dir, "components/core_components.ex")
+          had_core_components? = File.exists?(core_components)
+          web = File.read(web_dir <> ".ex")
+
           Mix.Task.run("phx.gen.live", argv)
+
+          live_dir = Path.join(web_dir, "live/#{Macro.underscore(schema)}_live")
+          index = Path.join(live_dir, "index.ex")
+          scoped? = File.exists?(index) and File.read!(index) =~ "current_scope"
+          rewrite(index, &adapt_index/1)
+
+          # Without CoreComponents, as with Sutra UI, Phoenix writes the file again, imports it in
+          # the web module and uses its `<.list>`.
+          if not had_core_components? do
+            File.rm(core_components)
+            with {:ok, content} <- web, do: File.write!(web_dir <> ".ex", content)
+            rewrite(Path.join(live_dir, "show.ex"), &adapt_show/1)
+          end
+
           all_fields = [{:id, :id} | fields]
           igniter = %{igniter | assigns: Map.put(igniter.assigns, :yes_to_all?, true)}
 
@@ -50,10 +69,48 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           |> Igniter.add_notice("Next steps:")
           |> Igniter.add_notice("1. Run migrations: mix ecto.migrate")
           |> Igniter.add_notice("2. Start your server and visit the generated routes")
+          |> warn_of_scope(scoped?)
 
         {:error, reason} ->
           Igniter.add_issue(igniter, reason)
       end
+    end
+
+    defp warn_of_scope(igniter, false), do: igniter
+
+    defp warn_of_scope(igniter, true) do
+      Igniter.add_warning(igniter, """
+      The table lists every row, not only those of the current scope. Give it a query for the scope:
+      https://hexdocs.pm/live_table/transformers.html#scoping-rows-to-the-current-user
+      """)
+    end
+
+    defp rewrite(path, fun) do
+      if File.exists?(path), do: File.write!(path, path |> File.read!() |> fun.())
+    end
+
+    @doc false
+    # LiveTable loads the rows, a page at a time, into its own stream.
+    def adapt_index(source) do
+      source =
+        source
+        |> String.replace(~r/\n\s*\|> stream\(:\w+, list_\w+\(.*\)\)/, "")
+        |> String.replace(~r/stream_delete\(socket, :\w+, /, "stream_delete(socket, :resources, ")
+
+      if length(Regex.scan(~r/\blist_\w+\(/, String.replace(source, ~r/\.list_\w+\(/, ""))) == 1,
+        do: String.replace(source, ~r/\n  defp list_\w+\(.*\) do\n.*\n  end\n/, ""),
+        else: source
+    end
+
+    @doc false
+    def adapt_show(source) do
+      source
+      |> String.replace("<.list>", ~s(<dl class="mt-6 divide-y text-sm">))
+      |> String.replace("</.list>", "</dl>")
+      |> String.replace(
+        ~r/<:item title="(.*?)">(.*?)<\/:item>/,
+        ~s(<div class="flex gap-4 py-3"><dt class="w-40 font-medium">\\1</dt><dd>\\2</dd></div>)
+      )
     end
 
     defp parse_args(argv) when length(argv) < 3 do

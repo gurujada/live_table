@@ -309,8 +309,8 @@ end
 
 defp edit_action(assigns) do
   ~H"""
-  <.link navigate={~p"/products/#{@record.id}"} class="text-blue-600 hover:text-blue-800 text-sm">
-  Show
+  <.link navigate={~p"/products/#{@record.id}/edit"} class="text-blue-600 hover:text-blue-800 text-sm">
+    Edit
   </.link>
   """
 end

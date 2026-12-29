@@ -14,6 +14,7 @@ defmodule LiveTable do
   #   {:igniter, "~> 0.7", only: [:dev, :test], runtime: false}
   mix deps.get
   mix live_table.install
+  mix deps.get              # what it added
   mix sutra_ui.install
   ```
 

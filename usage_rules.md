@@ -25,7 +25,7 @@ forward "/live_table/exports", LiveTable.ExportPlug
 `mix live_table.install` does all of this. It needs
 `{:igniter, "~> 0.7", only: [:dev, :test], runtime: false}`.
 
-`mix sutra_ui.install` sets up Sutra UI's CSS and its JavaScript hooks. The controls don't work
+After it, `mix deps.get` and then `mix sutra_ui.install`, which sets up Sutra UI's CSS and its JavaScript hooks. The controls don't work
 without them. LiveTable's own hooks load by themselves.
 
 ## Two Patterns

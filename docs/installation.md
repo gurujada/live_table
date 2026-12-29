@@ -29,6 +29,7 @@ end
 ```bash
 mix deps.get
 mix live_table.install
+mix deps.get              # what it added
 mix sutra_ui.install
 ```
 
